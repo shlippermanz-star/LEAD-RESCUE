@@ -64,6 +64,20 @@ describe("background job queue", () => {
     expect((await job(id)).status).toBe("succeeded");
   });
 
+  it("a job that timed out on its final attempt is failed (visibly), not retried forever", async () => {
+    const id = (await asService((db) => enqueue(db, { businessId: biz, type: "send_message", key: "poison-1" })))!;
+    await asService((db) => db.query(`update jobs set status = 'running', locked_at = now() - interval '30 minutes', attempts = max_attempts where id = $1`, [id]));
+    let ran = 0;
+    const r = await runDueJobs({ send_message: async () => { ran++; } });
+    expect(ran).toBe(0);
+    expect(r.failed).toBeGreaterThanOrEqual(1);
+    const j = await job(id);
+    expect(j.status).toBe("failed");
+    expect(j.last_error).toMatch(/timed out/);
+    const ev = await asService((db) => db.query(`select 1 from agent_events where type = 'job.failed' and detail->>'error' like '%timed out%' and business_id = $1`, [biz]));
+    expect(ev).toHaveLength(1);
+  });
+
   it("skips paused businesses", async () => {
     await asService((db) => db.query(`update agent_settings set agent_paused = true where business_id = $1`, [biz]));
     const id = (await asService((db) => enqueue(db, { businessId: biz, type: "send_message", key: "paused-1" })))!;

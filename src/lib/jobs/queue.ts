@@ -45,11 +45,28 @@ const STALE_MINUTES = 10;
 export async function runDueJobs(handlers: Partial<Record<JobType, JobHandler>>, opts: { limit?: number; businessId?: string } = {}): Promise<RunResult> {
   const result: RunResult = { claimed: 0, succeeded: 0, failed: 0, retried: 0, recovered: 0 };
   const claimed = await asService(async (db) => {
+    // A worker died mid-job (timeout/crash). Give it another go, unless it has used all its attempts:
+    // otherwise a job that always kills its worker would loop forever.
+    const dead = await db.query<Job>(
+      `update jobs set status = 'failed', locked_at = null, finished_at = now(), last_error = 'worker timed out on every attempt'
+       where status = 'running' and locked_at < now() - interval '${STALE_MINUTES} minutes' and attempts >= max_attempts returning *`,
+    );
+    for (const j of dead) {
+      await logEvent(db, {
+        business_id: j.business_id,
+        lead_id: j.lead_id,
+        type: "job.failed",
+        status: "error",
+        title: `Background task failed after ${j.attempts} attempts`,
+        detail: { jobType: j.type, error: "worker timed out on every attempt" },
+      });
+    }
     const rec = await db.query(
       `update jobs set status = 'queued', locked_at = null, last_error = 'recovered after worker timeout'
        where status = 'running' and locked_at < now() - interval '${STALE_MINUTES} minutes' returning id`,
     );
     result.recovered = rec.length;
+    result.failed += dead.length;
     return db.query<Job>(
       `update jobs set status = 'running', locked_at = now(), attempts = attempts + 1
        where id in (

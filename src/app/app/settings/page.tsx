@@ -8,7 +8,7 @@ import { roleIn } from "@/lib/team/invitations";
 import { asService, asUser } from "@/lib/db/client";
 import { Badge, Card, CardHeader, Field, Input, PageHeader, Select, Textarea, cn } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/action-form";
-import { regenerateCalendarFeedAction, inviteTeammateAction, removeTeammateAction, revokeInvitationAction, saveAgentAction, saveBusinessAction } from "../actions";
+import { changePasswordAction, regenerateCalendarFeedAction, inviteTeammateAction, removeTeammateAction, revokeInvitationAction, saveAgentAction, saveBusinessAction } from "../actions";
 import { DEFAULT_MODEL } from "@/lib/agent/brain-anthropic";
 import { supabaseAuthEnabled } from "@/lib/auth/supabase";
 import { dateTime } from "@/lib/format";
@@ -16,7 +16,7 @@ import { dateTime } from "@/lib/format";
 export const metadata = { title: "Settings" };
 
 const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]] as const;
-const TABS = [["business", "Business profile"], ["agent", "AI agent"], ["integrations", "Integrations"], ["team", "Team"]] as const;
+const TABS = [["business", "Business profile"], ["agent", "AI agent"], ["integrations", "Integrations"], ["team", "Team"], ["account", "Your account"]] as const;
 
 function Status({ ok, label, detail }: { ok: boolean; label: string; detail: React.ReactNode }) {
   return (
@@ -47,7 +47,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Settings" description="Everything the agent knows about your business comes from here." />
-      {!isAdmin && (
+      {!isAdmin && tab !== "account" && (
         <p role="status" className="mb-4 rounded-lg border border-line bg-raised px-3 py-2 text-[12px] text-muted">
           You can view settings. Only the owner or an admin can change them, switch on auto-send or manage the team.
         </p>
@@ -245,6 +245,21 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           )}
           {b.is_demo && <p className="text-[12px] text-muted">Invitations are turned off in the demo workspace.</p>}
         </div>
+      )}
+      {tab === "account" && (
+        <Card className="max-w-xl">
+          <CardHeader title="Change password" description={`Signed in as ${user.email}. Changing your password signs you out on every other device.`} />
+          {user.demo ? (
+            <p className="p-4 text-[13px] text-muted">Demo sandboxes don&apos;t have a password.</p>
+          ) : (
+            <ActionForm action={changePasswordAction} className="space-y-3 p-4">
+              <Field label="Current password"><Input name="current" type="password" autoComplete="current-password" required /></Field>
+              <Field label="New password" hint="At least 10 characters."><Input name="password" type="password" autoComplete="new-password" minLength={10} required /></Field>
+              <Field label="Confirm new password"><Input name="confirm" type="password" autoComplete="new-password" minLength={10} required /></Field>
+              <Submit variant="primary" pendingText="Saving…">Change password</Submit>
+            </ActionForm>
+          )}
+        </Card>
       )}
     </>
   );

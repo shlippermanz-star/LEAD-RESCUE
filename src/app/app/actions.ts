@@ -508,3 +508,21 @@ export async function previewAgentAction(_: PreviewState, form: FormData): Promi
     return { ok: false, error: e instanceof z.ZodError ? e.issues[0].message : e instanceof Error ? e.message : "Preview failed" };
   }
 }
+
+/* ---------------- account ---------------- */
+
+export async function changePasswordAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user } = await requireWorkspace();
+    if (user.demo) throw new Error("Demo sandboxes don't have a password.");
+    const current = String(form.get("current") ?? "");
+    const password = String(form.get("password") ?? "");
+    if (password !== String(form.get("confirm") ?? "")) throw new Error("The two new passwords don't match.");
+    if (password.length < 10 || password.length > 200) throw new Error("New password must be at least 10 characters.");
+    if (password === current) throw new Error("Choose a password you haven't used here before.");
+    if (!(await rateLimit(`pw-change:${user.id}`, 5, 900))) throw new Error("Too many attempts. Wait 15 minutes and try again.");
+    const { changePassword } = await import("@/lib/auth");
+    await changePassword(user, current, password);
+    return "Password changed. Other devices have been signed out.";
+  });
+}

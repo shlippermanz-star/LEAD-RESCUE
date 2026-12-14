@@ -127,3 +127,21 @@ export async function requireWorkspace(): Promise<Workspace> {
   }
   return { user, ...ws };
 }
+
+/** Change password after re-checking the current one. Keeps THIS device signed in; every other session ends. */
+export async function changePassword(user: CurrentUser, current: string, next: string): Promise<void> {
+  if (supabaseAuthEnabled()) {
+    const sb = await supabaseServer();
+    const { error: bad } = await sb.auth.signInWithPassword({ email: user.email, password: current });
+    if (bad) throw new Error("Your current password is incorrect.");
+    const { error } = await sb.auth.updateUser({ password: next });
+    if (error) throw new Error(error.message);
+    await sb.auth.signOut({ scope: "others" });
+    return;
+  }
+  const row = (await asService((db) => db.query<{ encrypted_password: string }>(`select encrypted_password from auth.users where id = $1`, [user.id])))[0];
+  if (!row || !(await checkPasswordOrDummy(current, row.encrypted_password))) throw new Error("Your current password is incorrect.");
+  const hash = await hashPassword(next);
+  await asService((db) => db.query(`update auth.users set encrypted_password = $2 where id = $1`, [user.id, hash]));
+  await setLocalSession(user.id, user.email); // fresh cookie for this device with the new fingerprint
+}

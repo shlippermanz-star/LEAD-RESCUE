@@ -207,7 +207,8 @@ await step("signup → onboarding → invite teammate → teammate joins", async
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": runIp } });
   const p = await ctx.newPage();
   await p.goto(base + "/signup");
-  await p.getByLabel("Work email").fill(`owner${Date.now()}@example.invalid`);
+  const ownerEmail = `owner${Date.now()}@example.invalid`;
+  await p.getByLabel("Work email").fill(ownerEmail);
   await p.getByLabel("Password").fill("correct-horse-battery");
   await p.getByRole("button", { name: "Create account" }).click();
   await p.waitForURL("**/onboarding");
@@ -221,6 +222,31 @@ await step("signup → onboarding → invite teammate → teammate joins", async
   await p.waitForTimeout(900);
   await p.screenshot({ path: "e2e/screenshots/21-new-workspace.png" });
   if (await p.getByText("Demo workspace.").count()) throw new Error("real workspace shows demo banner");
+
+  // Change password: a second device signed in as the owner is signed out; this device stays in.
+  const other = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": runIp } });
+  const o = await other.newPage();
+  await o.goto(base + "/login");
+  await o.getByLabel("Email").fill(ownerEmail);
+  await o.getByLabel("Password").fill("correct-horse-battery");
+  await o.getByRole("button", { name: "Log in" }).click();
+  await o.waitForURL("**/app");
+  await p.goto(base + "/app/settings?tab=account");
+  await p.getByLabel("Current password").fill("wrong-password-000");
+  await p.getByLabel("New password", { exact: true }).fill("even-better-horse-42");
+  await p.getByLabel("Confirm new password").fill("even-better-horse-42");
+  await p.getByRole("button", { name: "Change password" }).click();
+  await p.getByText("Your current password is incorrect.").waitFor();
+  await p.getByLabel("Current password").fill("correct-horse-battery");
+  await p.getByLabel("New password", { exact: true }).fill("even-better-horse-42");
+  await p.getByLabel("Confirm new password").fill("even-better-horse-42");
+  await p.getByRole("button", { name: "Change password" }).click();
+  await p.getByText("Password changed. Other devices have been signed out.").waitFor();
+  await p.goto(base + "/app");
+  await p.getByText("No leads yet").waitFor();
+  await o.goto(base + "/app");
+  await o.waitForURL("**/login**");
+  await other.close();
 
   // Invite a teammate and have them join through the link.
   const mate = `mate${Date.now()}@example.invalid`;

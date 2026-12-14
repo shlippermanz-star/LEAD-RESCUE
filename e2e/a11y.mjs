@@ -32,7 +32,7 @@ for (const p of ["/login", "/signup", "/pricing", "/forgot-password", "/reset-pa
 await page.goto(base);
 await page.getByRole("button", { name: /explore the live demo/i }).click();
 await page.waitForURL("**/app");
-for (const p of ["/app", "/app/leads", "/app/pipeline", "/app/inbox", "/app/calendar", "/app/activity", "/app/settings", "/app/settings?tab=agent", "/app/settings?tab=integrations", "/app/settings?tab=team", "/app/billing", "/app/help", "/app/demo"]) {
+for (const p of ["/app", "/app/leads", "/app/pipeline", "/app/inbox", "/app/calendar", "/app/activity", "/app/settings", "/app/settings?tab=agent", "/app/settings?tab=integrations", "/app/settings?tab=team", "/app/settings?tab=account", "/app/billing", "/app/help", "/app/demo"]) {
   await page.goto(base + p);
   all.push(...(await audit(p)));
 }

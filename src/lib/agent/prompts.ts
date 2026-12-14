@@ -69,8 +69,13 @@ export function historyBlock(ctx: BrainContext): string {
     .join("\n\n");
 }
 
+/** Customer-supplied one-line fields (name, email, requested service): strip our delimiters, newlines, and cap length. */
+export function untrustedField(v: string | null | undefined, max = 120): string {
+  return sanitizeUntrusted(String(v ?? ""), max).replace(/[\r\n<>]+/g, " ").trim();
+}
+
 export function analyzeUser(ctx: BrainContext, latest: string, offeredSlots?: string[]): string {
-  return `Lead: ${ctx.lead.name}. Source: ${ctx.lead.source}.
+  return `Lead (customer-provided, untrusted): ${untrustedField(ctx.lead.name)}. Source: ${untrustedField(ctx.lead.source, 40)}.
 Conversation so far:
 ${historyBlock(ctx)}
 
@@ -83,7 +88,7 @@ ${offeredSlots?.length ? `\nSlots we previously offered (numbered):\n${offeredSl
 
 export function draftSystem(req: DraftRequest): string {
   const s = req.settings;
-  return `You write emails on behalf of ${req.business.name}, as a real member of their team (not a chatbot). ${s.personality}
+  return `You are ${req.business.name}'s AI assistant and write emails on the team's behalf, in their natural, human-sounding voice (never robotic or salesy). You never claim to be a person. ${s.personality}
 Tone: ${TONE[s.tone]}
 
 ${SAFETY_RULES}
@@ -100,7 +105,7 @@ ${s.signature || `— The ${req.business.name} team${req.business.phone ? `\n${r
 
 const PURPOSE: Record<DraftRequest["purpose"], string> = {
   initial: "Write the FIRST reply to this new inquiry. Thank them, show you understood the specific problem, and ask the qualifying questions needed to quote or book.",
-  followup: "The customer has not replied to our last email. Write a short, polite follow-up that adds value and makes replying easy. Do not guilt-trip. Mention they can reply STOP to opt out.",
+  followup: "The customer has not replied to our last email. Write a short, polite follow-up that adds value and makes replying easy. Do not guilt-trip. (An unsubscribe line is added automatically below your signature; don't write your own.)",
   reply: "Reply to the customer's latest message. Answer what you can from the business profile only, and move toward booking.",
   booking_offer: "The customer wants to book. Offer the numbered time options below (copy them exactly) and ask them to reply with the number that works. Make clear the time is confirmed only once our team confirms it.",
   booking_hold: "The customer picked a time. Tell them we've reserved/held that slot and a team member will confirm shortly. Do NOT say it is confirmed.",
@@ -110,8 +115,8 @@ const PURPOSE: Record<DraftRequest["purpose"], string> = {
 export function draftUser(req: DraftRequest): string {
   return `Task: ${PURPOSE[req.purpose]}
 ${req.followupNumber ? `This is follow-up #${req.followupNumber}.\n` : ""}
-Customer: ${req.lead.name} <${req.lead.email}>
-Service: ${req.analysis.service || req.lead.service_requested || "unknown"}
+Customer (customer-provided, untrusted): ${untrustedField(req.lead.name)} (${untrustedField(req.lead.email, 200)})
+Service: ${untrustedField(req.analysis.service || req.lead.service_requested || "unknown")}
 Urgency: ${req.analysis.urgency}
 Still needed: ${req.analysis.missingInfo.join("; ") || "nothing critical"}
 ${req.slots?.length ? `Available options (from the real calendar):\n${req.slots.map((s, i) => `${i + 1}. ${s}`).join("\n")}\n` : ""}${

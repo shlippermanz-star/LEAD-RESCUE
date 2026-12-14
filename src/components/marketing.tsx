@@ -9,7 +9,7 @@ export function MarketingNav() {
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-5">
         <Link href="/" className="flex items-center gap-2">
           <Logo />
-          <span className="text-[15px] font-semibold tracking-tight">LeadRescue</span>
+          <span className="font-display text-[20px] leading-none">LeadRescue</span>
         </Link>
         <nav className="hidden items-center gap-5 text-[13px] text-muted md:flex">
           <Link href="/#how" className="hover:text-fg">How it works</Link>

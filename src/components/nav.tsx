@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Activity, CalendarDays, Inbox, KanbanSquare, LayoutDashboard, LifeBuoy, Menu, Settings, Users, X, CreditCard, FlaskConical } from "lucide-react";
 import { cn } from "./ui";
 
@@ -46,14 +46,14 @@ export function Sidebar({ business, counts, isDemo, agentState, queued, nextRun 
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center gap-2 px-4">
         <Logo />
-        <span className="text-[14px] font-semibold tracking-tight">LeadRescue</span>
+        <span className="font-display text-[19px] leading-none">LeadRescue</span>
       </div>
       <div className="mx-3 mb-3 rounded-md border border-line bg-raised/50 px-2.5 py-2">
         <div className="truncate text-[12px] font-medium text-fg">{business}</div>
         <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
           <span className={cn("size-1.5 rounded-full", dot)} />
           Agent {agentState === "stopped" ? "emergency-stopped" : agentState}
-          {isDemo && <span className="ml-auto rounded bg-violet/15 px-1 text-[10px] font-semibold tracking-wide text-violet">DEMO</span>}
+          {isDemo && <span className="ml-auto rounded-full border border-white/[0.08] px-1.5 text-[9.5px] font-medium uppercase tracking-[0.14em] text-muted">Demo</span>}
         </div>
       </div>
       <nav className="flex flex-col gap-0.5 px-2">{NAV.map(item)}</nav>
@@ -77,8 +77,8 @@ export function Sidebar({ business, counts, isDemo, agentState, queued, nextRun 
           <Menu className="size-5" />
         </button>
         <Logo />
-        <span className="text-sm font-semibold">LeadRescue</span>
-        {isDemo && <span className="ml-auto rounded bg-violet/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet">DEMO</span>}
+        <span className="font-display text-[18px] leading-none">LeadRescue</span>
+        {isDemo && <span className="ml-auto rounded-full border border-white/[0.08] px-1.5 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.14em] text-muted">Demo</span>}
       </div>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -96,10 +96,17 @@ export function Sidebar({ business, counts, isDemo, agentState, queued, nextRun 
 }
 
 export function Logo({ className }: { className?: string }) {
+  const gid = `lr-mark-${useId().replace(/:/g, "")}`;
   return (
     <svg viewBox="0 0 24 24" className={cn("size-5", className)} aria-hidden>
-      <rect x="1" y="1" width="22" height="22" rx="6" fill="#ff6b3d" />
-      <path d="M7 12.5l3.2 3.2L17 8.8" stroke="#0a0b0d" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f3dcb8" />
+          <stop offset="1" stopColor="#c9955a" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="6" fill="#111114" stroke={`url(#${gid})`} strokeWidth="1.2" />
+      <path d="M7.5 12.4l3 3L16.8 9" stroke={`url(#${gid})`} strokeWidth="1.9" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -108,7 +115,7 @@ function AgentCard({ state, queued, nextRun, approvals }: { state: "running" | "
   const [now] = useState(() => Date.now());
   const mins = nextRun ? Math.round((new Date(nextRun).getTime() - now) / 60000) : null;
   const next = mins === null ? "No tasks scheduled" : mins <= 0 ? "Next task due now" : mins < 60 ? `Next task in ${mins}m` : mins < 1440 ? `Next task in ${Math.round(mins / 60)}h` : `Next task in ${Math.round(mins / 1440)}d`;
-  const tone = state === "running" ? "from-ok/[0.12] border-ok/20 text-ok" : state === "paused" ? "from-warn/[0.12] border-warn/20 text-warn" : "from-bad/[0.15] border-bad/25 text-bad";
+  const tone = state === "running" ? "from-white/[0.035] border-line text-fg/90 [&_.live-dot]:bg-ok [&_.live-dot]:text-ok" : state === "paused" ? "from-warn/[0.12] border-warn/20 text-warn" : "from-bad/[0.15] border-bad/25 text-bad";
   return (
     <Link href="/app/activity" className={cn("mb-2 block rounded-xl border bg-gradient-to-br to-transparent p-3", tone)}>
       <div className="flex items-center gap-2 text-[12px] font-medium">

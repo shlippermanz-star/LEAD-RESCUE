@@ -7,10 +7,10 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
       <div className="w-full max-w-sm animate-rise">
         <Link href="/" className="mb-8 flex items-center justify-center gap-2">
           <Logo className="size-6" />
-          <span className="text-base font-semibold tracking-tight">LeadRescue</span>
+          <span className="font-display text-[20px] leading-none">LeadRescue</span>
         </Link>
         <div className="rounded-xl border border-line bg-surface p-6 shadow-2xl shadow-black/40">
-          <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+          <h1 className="font-display text-[28px] leading-tight">{title}</h1>
           {subtitle && <p className="mt-1 text-[13px] text-muted">{subtitle}</p>}
           <div className="mt-5">{children}</div>
         </div>

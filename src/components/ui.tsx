@@ -81,19 +81,24 @@ export function Field({ label, hint, children, className }: { label: string; hin
 }
 
 type Tone = "neutral" | "accent" | "ok" | "warn" | "bad" | "info" | "violet";
+// Quiet, premium badges: a neutral chip whose meaning is carried by a small coloured dot.
+// Only "bad" keeps tinted text, so genuine problems still stand out.
 const tones: Record<Tone, string> = {
-  neutral: "bg-white/5 text-muted border-white/10",
-  accent: "bg-accent/10 text-accent border-accent/25",
-  ok: "bg-ok/10 text-ok border-ok/25",
-  warn: "bg-warn/10 text-warn border-warn/25",
-  bad: "bg-bad/10 text-bad border-bad/25",
-  info: "bg-info/10 text-info border-info/25",
-  violet: "bg-violet/10 text-violet border-violet/25",
+  neutral: "bg-white/[0.03] text-muted border-white/[0.08]",
+  accent: "bg-accent/[0.07] text-fg/90 border-accent/20",
+  ok: "bg-white/[0.03] text-fg/85 border-white/[0.08]",
+  warn: "bg-white/[0.03] text-fg/85 border-white/[0.08]",
+  bad: "bg-bad/[0.08] text-bad border-bad/20",
+  info: "bg-white/[0.03] text-fg/85 border-white/[0.08]",
+  violet: "bg-white/[0.03] text-fg/85 border-white/[0.08]",
+};
+const dots: Record<Tone, string> = {
+  neutral: "bg-faint", accent: "bg-accent", ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", info: "bg-info", violet: "bg-violet",
 };
 export function Badge({ tone = "neutral", className, children, dot }: { tone?: Tone; className?: string; children: React.ReactNode; dot?: boolean }) {
   return (
-    <span className={cn("inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[11px] font-medium whitespace-nowrap", tones[tone], className)}>
-      {dot && <span className="size-1.5 rounded-full bg-current" />}
+    <span className={cn("inline-flex h-5 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium tracking-[0.01em] whitespace-nowrap", tones[tone], className)}>
+      {(dot || tone !== "neutral") && <span className={cn("size-1.5 shrink-0 rounded-full", dots[tone])} aria-hidden />}
       {children}
     </span>
   );
@@ -109,13 +114,13 @@ export const STATUS_TONE: Record<LeadStatus, Tone> = {
   lost: "neutral",
 };
 export const STATUS_COLOR: Record<LeadStatus, string> = {
-  new: "#6ea8fe",
-  contacted: "#8b8f98",
-  awaiting_response: "#f5b544",
-  qualified: "#a78bfa",
-  appointment_booked: "#ff6b3d",
-  won: "#3ecf8e",
-  lost: "#5d616b",
+  new: "#95acc8",
+  contacted: "#8e8e96",
+  awaiting_response: "#d8b26a",
+  qualified: "#ab9fcf",
+  appointment_booked: "#d9a86c",
+  won: "#6cc69a",
+  lost: "#55555c",
 };
 export function StatusBadge({ status }: { status: LeadStatus }) {
   return (
@@ -161,7 +166,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-fg">{title}</h1>
+        <h1 className="font-display text-[32px] leading-[1.08] text-fg">{title}</h1>
         {description && <p className="mt-1 text-[13px] text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -186,8 +191,8 @@ export function Avatar({ name, className }: { name: string; className?: string }
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
   return (
     <span
-      className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white/90", className)}
-      style={{ background: `hsl(${h} 35% 28%)` }}
+      className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-white/[0.08] text-[10px] font-medium tracking-wide text-fg/85", className)}
+      style={{ background: `linear-gradient(180deg, hsl(${h} 8% 22%), hsl(${h} 6% 14%))` }}
     >
       {initials}
     </span>

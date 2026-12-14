@@ -23,18 +23,19 @@ const MAP: [RegExp, React.ComponentType<{ className?: string }>][] = [
   [/job\.failed/, XCircle],
 ];
 
+// Neutral tiles; meaning is a tinted icon only (problems in red, things needing you in champagne).
 const TONE = {
-  info: "text-muted bg-white/5",
-  success: "text-ok bg-ok/10",
-  warning: "text-warn bg-warn/10",
-  error: "text-bad bg-bad/10",
-  action_required: "text-accent bg-accent/10",
+  info: "text-faint",
+  success: "text-ok/90",
+  warning: "text-warn",
+  error: "text-bad",
+  action_required: "text-accent",
 };
 
 export function EventIcon({ type, status }: { type: string; status: keyof typeof TONE }) {
   const Icon = MAP.find(([re]) => re.test(type))?.[1] ?? Zap;
   return (
-    <span className={cn("mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-md", TONE[status] ?? TONE.info)}>
+    <span className={cn("mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-white/[0.07] bg-white/[0.02]", TONE[status] ?? TONE.info)}>
       <Icon className="size-3.5" />
     </span>
   );

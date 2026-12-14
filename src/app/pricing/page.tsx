@@ -11,7 +11,7 @@ export default function Pricing() {
       <MarketingNav />
       <section className="mx-auto max-w-6xl px-5 py-16">
         <div className="max-w-2xl">
-          <h1 className="text-4xl font-semibold tracking-tight">Simple pricing that pays for itself</h1>
+          <h1 className="font-display text-[44px] leading-[1.05] md:text-[52px]">Simple pricing that pays for itself</h1>
           <p className="mt-3 text-[15px] text-muted">Every plan starts with a 14-day free trial. If LeadRescue recovers a single job a month, it has paid for itself several times over.</p>
         </div>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -21,7 +21,7 @@ export default function Pricing() {
               <div key={p.id} className={cn("flex flex-col rounded-lg border bg-surface p-6", featured ? "border-accent/40 ring-1 ring-accent/20" : "border-line")}>
                 <div className="flex items-center gap-2">
                   <p className="text-[14px] font-medium">{p.name}</p>
-                  {featured && <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent">MOST POPULAR</span>}
+                  {featured && <span className="rounded-full border border-accent/30 px-2 py-0.5 text-[9.5px] font-medium uppercase tracking-[0.14em] text-accent">Most popular</span>}
                 </div>
                 <p className="mt-3"><span className="tabular text-4xl font-semibold">${p.priceMonthly}</span><span className="text-[13px] text-muted"> / month</span></p>
                 <p className="mt-2 min-h-10 text-[13px] text-muted">{p.blurb}</p>

@@ -77,7 +77,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
         <Select name="sort" defaultValue={sort} className="w-auto" aria-label="Sort">
           <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="priority">Highest priority</option><option value="next_action">Next action due</option><option value="name">Name A–Z</option>
         </Select>
-        <label className="flex h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-[12px] text-muted"><input type="checkbox" name="flag" value="human" defaultChecked={flagged} className="accent-[#ff6b3d]" /> Needs human</label>
+        <label className="flex h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-[12px] text-muted"><input type="checkbox" name="flag" value="human" defaultChecked={flagged} className="accent-[#d9a86c]" /> Needs human</label>
         <Button type="submit">Apply</Button>
       </form>
 

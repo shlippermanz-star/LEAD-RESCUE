@@ -1,24 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #0a0b0d;
-  --color-surface: #101114;
-  --color-raised: #16171b;
-  --color-hover: #1c1d22;
-  --color-line: #222429;
-  --color-line-strong: #2e3036;
-  --color-fg: #ececee;
-  --color-muted: #8b8f98;
-  --color-faint: #82868f; /* >= 4.5:1 on bg, surface and raised (WCAG AA, axe-checked) */
-  --color-accent: #ff6b3d;
-  --color-accent-soft: #ff6b3d1f;
-  --color-ok: #3ecf8e;
-  --color-warn: #f5b544;
-  --color-bad: #f2555a;
-  --color-info: #6ea8fe;
-  --color-violet: #a78bfa;
+  --color-bg: #09090b;
+  --color-surface: #0f0f12;
+  --color-raised: #151518;
+  --color-hover: #1b1b1f;
+  --color-line: #1f1f24;
+  --color-line-strong: #2c2c32;
+  --color-fg: #ededef;
+  --color-muted: #8e8e96;
+  --color-faint: #84848c; /* >= 4.5:1 on bg, surface and raised (WCAG AA, axe-checked) */
+  --color-accent: #d9a86c; /* champagne: one restrained accent */
+  --color-accent-soft: #d9a86c1f;
+  --color-ok: #6cc69a;
+  --color-warn: #d8b26a;
+  --color-bad: #e5736f;
+  --color-info: #95acc8;
+  --color-violet: #ab9fcf;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-display-serif), ui-serif, Georgia, serif;
   --animate-fade-in: fade-in 0.35s ease-out both;
   --animate-rise: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
@@ -31,8 +32,8 @@
 html { color-scheme: dark; }
 body {
   background:
-    radial-gradient(1200px 500px at 70% -10%, rgba(255, 107, 61, 0.055), transparent 60%),
-    radial-gradient(900px 500px at 0% 0%, rgba(110, 168, 254, 0.035), transparent 60%),
+    radial-gradient(1200px 520px at 70% -12%, rgba(217, 168, 108, 0.045), transparent 60%),
+    radial-gradient(900px 500px at 0% 0%, rgba(255, 255, 255, 0.018), transparent 60%),
     var(--color-bg);
   background-attachment: fixed;
   color: var(--color-fg);
@@ -40,7 +41,7 @@ body {
   font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
 }
-::selection { background: #ff6b3d55; }
+::selection { background: #d9a86c40; }
 /* Keyboard users always see where they are (mouse clicks don't show the ring). */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--color-accent);
@@ -73,3 +74,10 @@ body {
   animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 @keyframes ping { 75%, 100% { transform: scale(2); opacity: 0 } }
+
+/* Display headlines: elegant serif, slightly tighter, never bold. */
+.font-display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.01em; }
+.text-champagne {
+  background: linear-gradient(180deg, #f3dcb8 0%, #c9955a 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}

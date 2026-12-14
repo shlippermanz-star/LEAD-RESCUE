@@ -93,7 +93,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                 return (
                   <div key={k} className="grid grid-cols-[110px_auto_1fr_1fr] items-center gap-2 text-[13px]">
                     <span className="text-muted">{label}</span>
-                    <input type="checkbox" name={`${k}_on`} defaultChecked={Boolean(d)} className="accent-[#ff6b3d]" aria-label={`Open ${label}`} />
+                    <input type="checkbox" name={`${k}_on`} defaultChecked={Boolean(d)} className="accent-[#d9a86c]" aria-label={`Open ${label}`} />
                     <Input name={`${k}_open`} type="time" defaultValue={d?.open ?? "08:00"} aria-label={`${label} opens`} />
                     <Input name={`${k}_close`} type="time" defaultValue={d?.close ?? "17:00"} aria-label={`${label} closes`} />
                   </div>
@@ -104,7 +104,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                 <Field label="Minimum notice (hours)"><Input name="leadTimeHours" type="number" defaultValue={b.booking_prefs.leadTimeHours} /></Field>
                 <Field label="Book up to (days ahead)"><Input name="daysAhead" type="number" defaultValue={b.booking_prefs.daysAhead} /></Field>
               </div>
-              <label className="flex items-center gap-2 pt-1 text-[13px] text-muted"><input type="checkbox" name="emergencyService" defaultChecked={b.booking_prefs.emergencyService} className="accent-[#ff6b3d]" /> We offer emergency service</label>
+              <label className="flex items-center gap-2 pt-1 text-[13px] text-muted"><input type="checkbox" name="emergencyService" defaultChecked={b.booking_prefs.emergencyService} className="accent-[#d9a86c]" /> We offer emergency service</label>
             </div>
           </Card>
           <Submit variant="primary">Save business profile</Submit>
@@ -149,15 +149,15 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <div className="space-y-3 p-4 text-[13px]">
               <p className="text-xs font-medium text-muted">Always require approval for:</p>
               {[["initial_reply", "First replies to new leads"], ["followup", "Follow-up messages"], ["reply", "Replies to customer messages"], ["booking", "Booking offers & confirmations"]].map(([k, l]) => (
-                <label key={k} className="flex items-center gap-2"><input type="checkbox" name={`approve_${k}`} defaultChecked={s.approval_required.includes(k)} className="accent-[#ff6b3d]" /> {l}</label>
+                <label key={k} className="flex items-center gap-2"><input type="checkbox" name={`approve_${k}`} defaultChecked={s.approval_required.includes(k)} className="accent-[#d9a86c]" /> {l}</label>
               ))}
               <p className="text-[11px] text-faint">Drafts flagged by the compliance check, leads that need a human, and suspicious messages always require approval regardless of these settings.</p>
               <div className={cn("mt-2 rounded-md border p-3", s.auto_send_enabled ? "border-warn/40 bg-warn/[0.05]" : "border-line")}>
-                <label className="flex items-center gap-2 font-medium"><input type="checkbox" name="auto_send" defaultChecked={s.auto_send_enabled} className="accent-[#ff6b3d]" /> Enable automatic sending</label>
+                <label className="flex items-center gap-2 font-medium"><input type="checkbox" name="auto_send" defaultChecked={s.auto_send_enabled} className="accent-[#d9a86c]" /> Enable automatic sending</label>
                 {s.auto_send_enabled ? (
                   <p className="mt-1 text-[12px] text-warn">Authorised {s.auto_send_authorized_at ? dateTime(s.auto_send_authorized_at, b.timezone) : ""}. Untick to return to approval-first.</p>
                 ) : (
-                  <label className="mt-2 flex items-start gap-2 text-[12px] text-muted"><input type="checkbox" name="authorize" className="mt-0.5 accent-[#ff6b3d]" /> I authorise LeadRescue to send messages to my customers on my behalf without individual approval, for the message types not ticked above. I can turn this off at any time or use the emergency stop.</label>
+                  <label className="mt-2 flex items-start gap-2 text-[12px] text-muted"><input type="checkbox" name="authorize" className="mt-0.5 accent-[#d9a86c]" /> I authorise LeadRescue to send messages to my customers on my behalf without individual approval, for the message types not ticked above. I can turn this off at any time or use the emergency stop.</label>
                 )}
               </div>
             </div>

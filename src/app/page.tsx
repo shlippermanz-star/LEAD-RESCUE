@@ -52,16 +52,16 @@ export default function Home() {
       <MarketingNav />
       <Suspense fallback={null}><DemoNotice /></Suspense>
       <section className="grid-bg relative overflow-hidden border-b border-line">
-        <div aria-hidden className="pointer-events-none absolute -top-40 right-[-10%] h-[520px] w-[720px] rounded-full bg-accent/[0.09] blur-[120px]" />
-        <div aria-hidden className="pointer-events-none absolute bottom-[-30%] left-[-10%] h-[420px] w-[620px] rounded-full bg-info/[0.06] blur-[120px]" />
+        <div aria-hidden className="pointer-events-none absolute -top-40 right-[-10%] h-[520px] w-[720px] rounded-full bg-accent/[0.06] blur-[140px]" />
+        <div aria-hidden className="pointer-events-none absolute bottom-[-30%] left-[-10%] h-[420px] w-[620px] rounded-full bg-white/[0.025] blur-[140px]" />
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 md:py-24 lg:grid-cols-[1.1fr_1fr]">
           <div className="animate-rise">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] text-muted">
               <span className="size-1.5 rounded-full bg-accent" /> For home service businesses
             </span>
-            <h1 className="mt-5 text-4xl font-semibold leading-[1.05] tracking-tight text-fg md:text-[56px]">
+            <h1 className="font-display mt-6 text-[46px] leading-[1.02] text-fg md:text-[72px]">
               The sales assistant that never lets a lead{" "}
-              <span className="bg-gradient-to-r from-accent via-[#ff8f5e] to-[#ffc49e] bg-clip-text text-transparent">go cold.</span>
+              <em className="text-champagne pr-1 italic">go cold.</em>
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted">
               LeadRescue makes sure every potential customer gets a response, every opportunity gets followed up, and no valuable lead gets forgotten. Like adding a sales employee who works 24/7.
@@ -75,14 +75,14 @@ export default function Home() {
             <p className="mt-3 text-xs text-faint">The demo uses fictional data and never sends real emails. No sign-up needed.</p>
           </div>
           <div className="relative animate-rise [animation-delay:120ms]">
-            <div aria-hidden className="absolute -inset-6 rounded-3xl bg-gradient-to-br from-accent/20 via-transparent to-info/10 blur-2xl" />
+            <div aria-hidden className="absolute -inset-6 rounded-3xl bg-gradient-to-br from-accent/[0.12] via-transparent to-white/[0.03] blur-2xl" />
             <MockConversation />
             <div className="absolute -bottom-16 left-8 hidden items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-3.5 py-2.5 shadow-xl shadow-black/40 backdrop-blur md:flex">
-              <span className="flex size-7 items-center justify-center rounded-lg border border-ok/25 bg-ok/10 text-ok"><CalendarCheck className="size-3.5" /></span>
+              <span className="flex size-7 items-center justify-center rounded-lg border border-accent/25 bg-accent/[0.06] text-accent"><CalendarCheck className="size-3.5" /></span>
               <div className="text-[12px] leading-tight"><div className="font-medium">Slot held: Tue 10:00 AM</div><div className="text-faint">Waiting for your confirmation</div></div>
             </div>
             <div className="absolute -top-16 right-2 hidden items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-3.5 py-2.5 shadow-xl shadow-black/40 backdrop-blur md:flex">
-              <span className="flex size-7 items-center justify-center rounded-lg border border-info/25 bg-info/10 text-info"><MailCheck className="size-3.5" /></span>
+              <span className="flex size-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-fg/80"><MailCheck className="size-3.5" /></span>
               <div className="text-[12px] leading-tight"><div className="font-medium">Follow-up #2 → reply</div><div className="text-faint">Lead recovered</div></div>
             </div>
           </div>
@@ -117,8 +117,8 @@ export default function Home() {
       </section>
 
       <section id="how" className="mx-auto max-w-6xl px-5 py-20">
-        <p className="text-xs font-medium uppercase tracking-widest text-accent">How it works</p>
-        <h2 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight">From inquiry to booked job, without the chasing.</h2>
+        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-accent">How it works</p>
+        <h2 className="font-display mt-2 max-w-2xl text-[34px] leading-[1.1] md:text-[40px]">From inquiry to booked job, without the chasing.</h2>
         <div className="mt-10 grid gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s, i) => (
             <div key={s.title} className="bg-surface p-5">
@@ -136,8 +136,8 @@ export default function Home() {
       <section id="safety" className="border-y border-line bg-surface/50">
         <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 lg:grid-cols-2">
           <div>
-            <p className="text-xs font-medium uppercase tracking-widest text-accent">Built to be trusted</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight">An assistant that knows what it&apos;s not allowed to say.</h2>
+            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-accent">Built to be trusted</p>
+            <h2 className="font-display mt-2 text-[34px] leading-[1.1] md:text-[40px]">An assistant that knows what it&apos;s not allowed to say.</h2>
             <p className="mt-4 text-[14px] leading-relaxed text-muted">
               Every draft is checked by a compliance layer before it can be sent. If the AI mentions a price you haven&apos;t published, promises a time it hasn&apos;t checked, or offers a discount, the message is held for you to review.
             </p>
@@ -166,8 +166,8 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-5 py-20">
         <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <p className="text-xs font-medium uppercase tracking-widest text-accent">Pricing</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight">One recovered job can cover months of LeadRescue.</h2>
+            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-accent">Pricing</p>
+            <h2 className="font-display mt-2 text-[34px] leading-[1.1] md:text-[40px]">One recovered job can cover months of LeadRescue.</h2>
           </div>
           <Link href="/pricing" className="text-[13px] text-muted hover:text-fg">Compare plans →</Link>
         </div>
@@ -184,7 +184,7 @@ export default function Home() {
 
       <section className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col items-center px-5 py-20 text-center">
-          <h2 className="max-w-xl text-3xl font-semibold tracking-tight">See it work on a real-looking business in under a minute.</h2>
+          <h2 className="font-display max-w-xl text-[34px] leading-[1.1] md:text-[40px]">See it work on a real-looking business in under a minute.</h2>
           <form action={startDemoAction} className="mt-6">
             <Button variant="primary" size="lg">Open the demo workspace <ArrowRight className="size-4" /></Button>
           </form>

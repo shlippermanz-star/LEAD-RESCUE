@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, ArrowUpRight, CalendarCheck, CircleDollarSign, Clock, Flame, Gauge, Inbox, Sparkles, Timer, Users, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowUpRight, CalendarCheck, CircleDollarSign, Clock, Gauge, Inbox, Sparkles, Timer, Users, Zap } from "lucide-react";
 import { requireWorkspace } from "@/lib/auth";
 import { asUser } from "@/lib/db/client";
 import { getMetrics } from "@/lib/data/analytics";
@@ -21,10 +21,10 @@ function Kpi({ label, value, sub, icon: Icon, tone, href }: { label: string; val
   const body = (
     <Card className="hairline-top group h-full p-4 transition-colors hover:border-line-strong">
       <div className="flex items-start justify-between">
-        <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-faint">{label}</span>
-        <span className={cn("flex size-8 items-center justify-center rounded-lg border", tone)}><Icon className="size-4" /></span>
+        <span className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-faint">{label}</span>
+        <span className={cn("flex size-7 items-center justify-center rounded-md border border-white/[0.07] bg-white/[0.02] text-faint transition-colors group-hover:text-muted", tone)}><Icon className="size-3.5" /></span>
       </div>
-      <div className="tabular mt-2 text-[28px] font-semibold leading-none tracking-tight text-gradient">{value}</div>
+      <div className="tabular mt-3 text-[30px] font-medium leading-none tracking-[-0.03em] text-fg">{value}</div>
       {sub && <div className="mt-2 text-[12px] text-muted">{sub}</div>}
     </Card>
   );
@@ -49,7 +49,7 @@ function GettingStarted({ slug, hasPricing, hasAddress }: { slug: string; hasPri
           <p className="text-[14px] font-medium">Get LeadRescue working for you</p>
           <p className="mt-0.5 text-[12px] text-muted">{done} of {steps.length} done · about 10 minutes</p>
         </div>
-        <div className="h-1.5 w-32 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-accent to-[#ffb38a]" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
+        <div className="h-1.5 w-32 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-accent" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
       </div>
       <ol className="mt-3 divide-y divide-line/70 border-t border-line/70">
         {steps.map((st, i) => (
@@ -112,24 +112,25 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const maxStage = Math.max(1, ...LEAD_STATUSES.map((s) => m.byStatus[s] ?? 0));
 
   const briefing = [
-    m.pendingApprovals > 0 && { icon: Inbox, tone: "text-warn", text: `${m.pendingApprovals} drafted message${m.pendingApprovals === 1 ? "" : "s"} waiting for your approval`, href: "/app/inbox", cta: "Review" },
-    m.needsHuman > 0 && { icon: AlertTriangle, tone: "text-bad", text: `${m.needsHuman} lead${m.needsHuman === 1 ? "" : "s"} flagged for a human (emergencies, complaints or suspicious messages)`, href: "/app/leads?flag=human", cta: "Open" },
-    extra.held > 0 && { icon: CalendarCheck, tone: "text-accent", text: `${extra.held} appointment${extra.held === 1 ? "" : "s"} held by the agent and waiting for your confirmation`, href: "/app/calendar", cta: "Confirm" },
-    extra.untouched > 0 && { icon: Timer, tone: "text-warn", text: `${extra.untouched} new lead${extra.untouched === 1 ? " has" : "s have"} had no response for 15+ minutes`, href: "/app/leads?status=new", cta: "View" },
-    extra.due_followups > 0 && { icon: Clock, tone: "text-info", text: `${extra.due_followups} follow-up${extra.due_followups === 1 ? "" : "s"} scheduled in the next 24 hours`, href: "/app/activity", cta: "Details" },
+    m.pendingApprovals > 0 && { icon: Inbox, tone: "bg-warn", text: `${m.pendingApprovals} drafted message${m.pendingApprovals === 1 ? "" : "s"} waiting for your approval`, href: "/app/inbox", cta: "Review" },
+    m.needsHuman > 0 && { icon: AlertTriangle, tone: "bg-bad", text: `${m.needsHuman} lead${m.needsHuman === 1 ? "" : "s"} flagged for a human (emergencies, complaints or suspicious messages)`, href: "/app/leads?flag=human", cta: "Open" },
+    extra.held > 0 && { icon: CalendarCheck, tone: "bg-accent", text: `${extra.held} appointment${extra.held === 1 ? "" : "s"} held by the agent and waiting for your confirmation`, href: "/app/calendar", cta: "Confirm" },
+    extra.untouched > 0 && { icon: Timer, tone: "bg-warn", text: `${extra.untouched} new lead${extra.untouched === 1 ? " has" : "s have"} had no response for 15+ minutes`, href: "/app/leads?status=new", cta: "View" },
+    extra.due_followups > 0 && { icon: Clock, tone: "bg-info", text: `${extra.due_followups} follow-up${extra.due_followups === 1 ? "" : "s"} scheduled in the next 24 hours`, href: "/app/activity", cta: "Details" },
   ].filter(Boolean) as { icon: typeof Inbox; tone: string; text: string; href: string; cta: string }[];
 
   return (
     <>
       <div className="mb-7 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight">
-            {greeting}, <span className="bg-gradient-to-r from-accent to-[#ffb38a] bg-clip-text text-transparent">{business.name.split(/[\s&]/)[0]}</span>
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.16em] text-faint">{business.name}</p>
+          <h1 className="font-display text-[38px] leading-[1.05] text-fg">
+            {greeting}<span className="text-faint">.</span>
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
-            <Link href="/app/leads?sort=priority" className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent/[0.08] px-2.5 py-1 text-accent hover:bg-accent/15"><Flame className="size-3.5" /> {extra.hot} hot lead{extra.hot === 1 ? "" : "s"}</Link>
-            <Link href="/app/calendar" className="inline-flex items-center gap-1.5 rounded-full border border-info/25 bg-info/[0.08] px-2.5 py-1 text-info hover:bg-info/15"><CalendarCheck className="size-3.5" /> {extra.today_appts} appointment{extra.today_appts === 1 ? "" : "s"} today</Link>
-            {extra.next_followup && <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-muted"><Clock className="size-3.5" /> Next follow-up {timeAgo(extra.next_followup)}</span>}
+            <Link href="/app/leads?sort=priority" className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-fg/85 transition-colors hover:border-line-strong hover:text-fg"><span className="size-1.5 rounded-full bg-accent" aria-hidden /> {extra.hot} hot lead{extra.hot === 1 ? "" : "s"}</Link>
+            <Link href="/app/calendar" className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-fg/85 transition-colors hover:border-line-strong hover:text-fg"><CalendarCheck className="size-3.5 text-faint" aria-hidden /> {extra.today_appts} appointment{extra.today_appts === 1 ? "" : "s"} today</Link>
+            {extra.next_followup && <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-muted"><Clock className="size-3.5 text-faint" aria-hidden /> Next follow-up {timeAgo(extra.next_followup)}</span>}
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -141,11 +142,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       {!business.is_demo && m.totalLeads === 0 && <GettingStarted slug={business.slug} hasPricing={Boolean(business.pricing_notes?.trim())} hasAddress={Boolean(business.mailing_address?.trim())} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
-        <Kpi label="Total leads" value={m.totalLeads} sub={<Delta now={m.newThisWeek} prev={m.newPrevWeek} />} icon={Users} tone="border-info/25 bg-info/10 text-info" href="/app/leads" />
-        <Kpi label="First response" value={duration(m.avgResponseMinutes)} sub="Average, inquiry → first reply" icon={Gauge} tone="border-accent/25 bg-accent/10 text-accent" />
-        <Kpi label="Booked" value={m.appointmentsBooked} sub="Confirmed or completed visits" icon={CalendarCheck} tone="border-violet/25 bg-violet/10 text-violet" href="/app/calendar" />
-        <Kpi label="Conversion" value={`${(m.conversionRate * 100).toFixed(1)}%`} sub={`${m.won} won of ${m.totalLeads} leads`} icon={ArrowUpRight} tone="border-ok/25 bg-ok/10 text-ok" />
-        <Kpi label="Confirmed revenue" value={money(m.confirmedRevenueCents)} sub={<span className="text-ok">{money(m.recoveredRevenueCents)} from recovered leads</span>} icon={CircleDollarSign} tone="border-ok/25 bg-ok/10 text-ok" />
+        <Kpi label="Total leads" value={m.totalLeads} sub={<Delta now={m.newThisWeek} prev={m.newPrevWeek} />} icon={Users} tone="" href="/app/leads" />
+        <Kpi label="First response" value={duration(m.avgResponseMinutes)} sub="Average, inquiry → first reply" icon={Gauge} tone="" />
+        <Kpi label="Booked" value={m.appointmentsBooked} sub="Confirmed or completed visits" icon={CalendarCheck} tone="" href="/app/calendar" />
+        <Kpi label="Conversion" value={`${(m.conversionRate * 100).toFixed(1)}%`} sub={`${m.won} won of ${m.totalLeads} leads`} icon={ArrowUpRight} tone="" />
+        <Kpi label="Confirmed revenue" value={money(m.confirmedRevenueCents)} sub={<span className="text-accent">{money(m.recoveredRevenueCents)} from recovered leads</span>} icon={CircleDollarSign} tone="border-accent/25 text-accent" />
       </div>
       <div className="mt-3 grid grid-cols-2 divide-line overflow-hidden rounded-xl border border-line bg-surface/50 sm:grid-cols-5 sm:divide-x">
         {[
@@ -165,13 +166,13 @@ export default async function Overview({ searchParams }: { searchParams: Promise
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
         <Card className="overflow-hidden">
-          <CardHeader title={<span className="flex items-center gap-1.5"><Sparkles className="size-3.5 text-accent" /> Agent briefing</span>} description="What needs you right now, ranked by impact" />
+          <CardHeader title={<span className="flex items-center gap-1.5"><Sparkles className="size-3.5 text-accent" aria-hidden /> Agent briefing</span>} description="What needs you right now, ranked by impact" />
           {briefing.length ? (
             <ul className="divide-y divide-line/70">
               {briefing.map((b) => (
                 <li key={b.text}>
                   <Link href={b.href} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-white/[0.02]">
-                    <b.icon className={cn("size-4 shrink-0", b.tone)} />
+                    <span className={cn("size-1.5 shrink-0 rounded-full", b.tone)} aria-hidden /><b.icon className="size-4 shrink-0 text-faint" aria-hidden />
                     <span className="flex-1 text-[13px] text-fg/90">{b.text}</span>
                     <span className="flex items-center gap-1 text-[12px] text-muted group-hover:text-fg">{b.cta} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" /></span>
                   </Link>
@@ -193,7 +194,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                   <Link key={s} href={`/app/leads?status=${s}`} className="group grid grid-cols-[130px_1fr_32px] items-center gap-3 text-[12px]">
                     <span className="flex items-center gap-2 text-muted group-hover:text-fg"><span className="size-2 rounded-full" style={{ background: STATUS_COLOR[s] }} />{STATUS_LABEL[s]}</span>
                     <span className="h-6 overflow-hidden rounded-md bg-white/[0.03]">
-                      <span className="block h-full rounded-md transition-all group-hover:brightness-125" style={{ width: `${Math.max(n ? 3 : 0, (n / maxStage) * 100)}%`, background: `linear-gradient(90deg, ${STATUS_COLOR[s]}40, ${STATUS_COLOR[s]}22)`, boxShadow: `inset 0 0 0 1px ${STATUS_COLOR[s]}35` }} />
+                      <span className="block h-full rounded-md transition-all group-hover:brightness-125" style={{ width: `${Math.max(n ? 3 : 0, (n / maxStage) * 100)}%`, background: s === "appointment_booked" || s === "won" ? "linear-gradient(90deg, #d9a86c55, #d9a86c26)" : "linear-gradient(90deg, rgba(255,255,255,0.13), rgba(255,255,255,0.06))", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)" }} />
                     </span>
                     <span className="tabular text-right font-medium">{n}</span>
                   </Link>
@@ -204,7 +205,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         </Card>
         <Card className="flex flex-col">
           <CardHeader
-            title={<span className="flex items-center gap-2">Agent activity <span className="inline-flex items-center gap-1 rounded-full bg-ok/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-ok"><span className="live-dot size-1 rounded-full bg-ok" /> LIVE</span></span>}
+            title={<span className="flex items-center gap-2">Agent activity <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-muted"><span className="live-dot size-1 rounded-full bg-ok text-ok" /> Live</span></span>}
             description="Every decision the agent makes, as it happens"
             action={<Link href="/app/activity" className="text-xs text-muted hover:text-fg">View all →</Link>}
           />

@@ -46,9 +46,9 @@ export function Topbar({ email, agentState, notifications, isDemo, queued, works
   }, []);
   const pill =
     agentState === "running"
-      ? { cls: "border-ok/25 bg-ok/[0.08] text-ok", label: "Agent live" }
+      ? { cls: "border-line bg-white/[0.02] text-fg/85 [&>span:first-child]:bg-ok [&>span:first-child]:text-ok", label: "Agent live" }
       : agentState === "paused"
-        ? { cls: "border-warn/25 bg-warn/[0.08] text-warn", label: "Agent paused" }
+        ? { cls: "border-warn/25 bg-white/[0.02] text-warn", label: "Agent paused" }
         : { cls: "border-bad/30 bg-bad/10 text-bad", label: "Emergency stop" };
   return (
     <>
@@ -87,7 +87,7 @@ export function Topbar({ email, agentState, notifications, isDemo, queued, works
             )}
           </div>
           <div className="relative">
-            <button aria-label="Account menu" onClick={() => { setMenu((m) => !m); setBell(false); }} className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-accent to-[#c2410c] text-[11px] font-semibold text-white ring-2 ring-bg">
+            <button aria-label="Account menu" onClick={() => { setMenu((m) => !m); setBell(false); }} className="flex size-8 items-center justify-center rounded-full border border-line-strong bg-gradient-to-b from-[#26262b] to-[#151518] text-[11px] font-medium text-fg/90 transition-colors hover:border-accent/40">
               {(isDemo ? "D" : email[0] ?? "U").toUpperCase()}
             </button>
             {menu && (

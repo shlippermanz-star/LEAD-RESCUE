@@ -62,6 +62,7 @@ export function ApprovalCard({
           <>
             <p className="mb-2 text-[12px] text-muted">Subject: <span className="text-fg/90">{subject}</span></p>
             <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-fg/90">{body}</p>
+            <p className="mt-3 border-t border-line pt-2 text-[11px] text-faint">When sent, LeadRescue adds a footer with your business name, contact details, mailing address and an unsubscribe link (required by Canada&apos;s anti-spam law).</p>
           </>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">

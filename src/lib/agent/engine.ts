@@ -9,6 +9,7 @@ import { createSimulatedBrain } from "./brain-simulated";
 import type { Analysis, BrainContext, DraftPurpose } from "./brain-types";
 import { validateDraft } from "./guardrails";
 import { detectInjection } from "./injection";
+import { emailFooter, unsubscribeUrl } from "../email/unsubscribe";
 import { availableSlots, formatSlot, nextBusinessMoment, pickSuggestions } from "./scheduling";
 
 /* ------------------------------------------------------------------ */
@@ -335,6 +336,29 @@ export async function recordInboundReply(input: { leadId: string; body: string; 
   });
 }
 
+/**
+ * Stop ALL contact with a lead, immediately and permanently (CASL: honour without delay).
+ * Idempotent: calling it twice is harmless. `via` records how the customer asked.
+ */
+export async function optOutLead(leadId: string, via: "reply" | "unsubscribe_link" | "team"): Promise<boolean> {
+  return asService(async (db) => {
+    const lead = (
+      await db.query<Lead>(
+        `update leads set opted_out = true, opted_out_at = now(), status = 'lost', lost_reason = 'Opted out', next_action = '', next_action_at = null, updated_at = now()
+          where id = $1 and not opted_out returning *`,
+        [leadId],
+      )
+    )[0];
+    if (!lead) return false;
+    await cancelJobs(db, lead.id, ["send_followup", "send_message", "process_new_lead", "process_reply"]);
+    await db.query(`update messages set status = 'rejected', error = 'Customer opted out' where lead_id = $1 and status in ('pending_approval','approved')`, [lead.id]);
+    const how = via === "unsubscribe_link" ? " (unsubscribe link)" : "";
+    await logEvent(db, { business_id: lead.business_id, lead_id: lead.id, type: "lead.opted_out", status: "warning", title: `${lead.name} asked not to be contacted${how} — all automation stopped` });
+    await audit(db, { business_id: lead.business_id, actor_type: via === "team" ? "user" : "customer", action: "lead.opted_out", entity_type: "lead", entity_id: lead.id, meta: { via } });
+    return true;
+  });
+}
+
 export async function processReply(job: Job) {
   const messageId = String(job.payload.messageId);
   const c = await asService((db) => loadCtx(db, job.lead_id!));
@@ -349,13 +373,7 @@ export async function processReply(job: Job) {
 
   // 1. Opt-out — always honoured, deterministic (never left to the model alone).
   if (analysis.intent === "opt_out") {
-    await asService(async (db) => {
-      await db.query(`update leads set opted_out = true, opted_out_at = now(), status = 'lost', lost_reason = 'Opted out', next_action = '', next_action_at = null, updated_at = now() where id = $1`, [c.lead.id]);
-      await cancelJobs(db, c.lead.id, ["send_followup", "send_message", "process_new_lead"]);
-      await db.query(`update messages set status = 'rejected', error = 'Customer opted out' where lead_id = $1 and status in ('pending_approval','approved')`, [c.lead.id]);
-      await logEvent(db, { business_id: c.lead.business_id, lead_id: c.lead.id, type: "lead.opted_out", status: "warning", title: `${c.lead.name} asked not to be contacted — all automation stopped` });
-      await audit(db, { business_id: c.lead.business_id, actor_type: "customer", action: "lead.opted_out", entity_type: "lead", entity_id: c.lead.id });
-    });
+    await optOutLead(c.lead.id, "reply");
     return;
   }
   if (analysis.intent === "not_interested") {
@@ -509,7 +527,17 @@ export async function deliverMessage(messageId: string): Promise<Message> {
   let providerId: string | null = null;
   if (decision.live) {
     try {
-      const r = await sendViaResend({ to: lead.email, fromName: business.name, replyTo: replyToAddress(lead), subject: msg.subject, text: msg.body, idempotencyKey: `lr-msg-${msg.id}` });
+      const unsub = unsubscribeUrl(lead.id);
+      const r = await sendViaResend({
+        to: lead.email,
+        fromName: business.name,
+        replyTo: replyToAddress(lead),
+        subject: msg.subject,
+        // Sender identification + unsubscribe (CASL) are added here, never left to the AI.
+        text: `${msg.body.trimEnd()}\n\n${emailFooter(business, unsub)}`,
+        unsubscribeUrl: unsub,
+        idempotencyKey: `lr-msg-${msg.id}`,
+      });
       providerId = r.providerMessageId;
     } catch (err) {
       await asService((db) => db.query(`update messages set meta = meta - 'sending_at' where id = $1`, [msg.id])).catch(() => undefined);

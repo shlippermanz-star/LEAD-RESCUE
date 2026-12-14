@@ -56,6 +56,8 @@ export interface Business {
   timezone: string;
   avg_job_value_cents: number;
   calendar_token: string;
+  /** CASL sender identification (shown in every email footer) */
+  mailing_address: string;
   is_demo: boolean;
   onboarded: boolean;
   created_at: Date;

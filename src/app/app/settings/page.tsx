@@ -62,6 +62,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <Field label="Email"><Input name="email" defaultValue={b.email} /></Field>
               <Field label="Website"><Input name="website" defaultValue={b.website} /></Field>
               <Field label="Time zone"><Input name="timezone" defaultValue={b.timezone} /></Field>
+              <Field label="Mailing address" hint="Shown in the footer of every customer email, as Canada's anti-spam law (CASL) requires. A P.O. box is fine." className="sm:col-span-2"><Input name="mailing_address" maxLength={300} defaultValue={b.mailing_address} placeholder="123 Main St, Toronto, ON M5V 1A1" /></Field>
               <Field label="Service areas" hint="Comma separated" className="sm:col-span-2"><Input name="service_areas" defaultValue={b.service_areas.join(", ")} /></Field>
             </div>
           </Card>

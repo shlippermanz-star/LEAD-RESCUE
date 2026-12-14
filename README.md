@@ -5,7 +5,7 @@ It answers every new inquiry in minutes, asks the right qualifying questions, fo
 customers who go quiet, offers real appointment slots from your hours, and tells you exactly
 what needs your attention. You stay in control: by default **nothing is sent without your approval**.
 
-> Status: working MVP. 122 automated tests + 30 browser checks pass. See
+> Status: working MVP. 128 automated tests + 30 browser checks pass. See
 > [docs/PROGRESS.md](docs/PROGRESS.md) for what is done and what is next.
 
 ## Try it in 2 minutes (no accounts or keys needed)
@@ -37,7 +37,7 @@ With no settings at all, LeadRescue runs fully on your computer:
 |---|---|
 | `npm run dev` | Start the app for development |
 | `npm run build && npm start` | Production build and start |
-| `npm test` | Run the 122 automated tests |
+| `npm test` | Run the 128 automated tests |
 | `npm run typecheck` | Check the code for type errors |
 | `npm run e2e` | Browser smoke test (start the app on port 3100 first) |
 

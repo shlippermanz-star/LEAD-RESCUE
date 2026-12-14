@@ -19,7 +19,7 @@ Local data lives in `.data/` (delete that folder to start fresh).
 
 1. Create a project at https://supabase.com (pick a region close to your customers, e.g. Canada Central).
 2. Open **SQL Editor → New query**, paste the whole file `supabase/migrations/0001_init.sql`, click **Run**.
-   Then do the same for `0002_invitations.sql` and `0003_calendar_feed.sql` (and any later numbered files, in order).
+   Then do the same for `0002_invitations.sql` and `0003_calendar_feed.sql` and `0004_mailing_address.sql` (and any later numbered files, in order).
    This creates every table, the row-level security rules, and the permissions.
 3. Open **Project Settings → Database → Connection string → Transaction pooler** (port **6543**).
    Copy it, put your database password in it, and set it as `DATABASE_URL`.
@@ -78,7 +78,7 @@ Not yet tested against a live provider (no credentials were available during the
 
 1. Push the repo to GitHub (done) and import it at https://vercel.com/new.
 2. Add the environment variables above. Set `APP_URL` to your public address (used in form,
-   embed and invite links). Also set `SESSION_SECRET` (run `openssl rand -hex 32`)
+   embed, invite and email unsubscribe links; without it emails only say "reply STOP"). Also set `SESSION_SECRET` (run `openssl rand -hex 32`)
    and `CRON_SECRET` (another random string).
 3. `vercel.json` already schedules `/api/cron/tick` every 5 minutes; this runs follow-ups and AI
    work even when nobody has the app open. (Vercel's Hobby plan only allows daily crons; use Pro,
@@ -94,3 +94,11 @@ Not yet tested against a live provider (no credentials were available during the
 - [ ] Send yourself a test inquiry through your public form, approve the draft, confirm it arrives
 - [ ] Reply to that email and confirm the reply appears on the lead
 - [ ] Only then remove `EMAIL_ALLOWLIST`, and only enable auto-send once you trust the drafts
+
+## Email compliance (CASL, Canada)
+
+Every customer email gets a footer added at send time (the AI never writes it): business name,
+mailing address (Settings → Business → Mailing address; a P.O. box is fine), phone/email, and an
+unsubscribe link plus `List-Unsubscribe` one-click headers. Unsubscribes take effect instantly and
+stop all automation for that lead. Links never expire. Fill in the mailing address before going live.
+This is product support for compliance, not legal advice.

@@ -7,6 +7,8 @@ export interface OutboundEmail {
   replyTo: string;
   subject: string;
   text: string;
+  /** One-click unsubscribe URL (RFC 8058): adds List-Unsubscribe + List-Unsubscribe-Post headers. */
+  unsubscribeUrl?: string | null;
 }
 
 export interface SendResult {
@@ -62,6 +64,9 @@ export async function sendViaResend(msg: OutboundEmail): Promise<SendResult> {
       reply_to: msg.replyTo,
       subject: msg.subject,
       text: msg.text,
+      ...(msg.unsubscribeUrl
+        ? { headers: { "List-Unsubscribe": `<${msg.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }
+        : {}),
     }),
   });
   if (!res.ok) throw new Error(`Resend error ${res.status}: ${(await res.text()).slice(0, 300)}`);

@@ -77,4 +77,23 @@ describe("email delivery safety", () => {
     await deliverMessage(m.id);
     expect(calls.length - before).toBe(1);
   });
+
+  it("adds sender identification + unsubscribe (CASL) and one-click headers to every live email", async () => {
+    vi.stubEnv("APP_URL", "https://app.test.invalid");
+    await asService((db) => db.query(`update businesses set mailing_address = '1 Test Way, Toronto, ON' where id = $1`, [bizId]));
+    const m = await approvedDraft();
+    const before = calls.length;
+    await deliverMessage(m.id);
+    expect(calls.length - before).toBe(1);
+    const sent = calls[calls.length - 1].body as { text: string; headers?: Record<string, string> };
+    expect(sent.text).toContain("1 Test Way, Toronto, ON");
+    expect(sent.text).toContain("Smith \"Best\" Plumbing");
+    expect(sent.text).toMatch(/Unsubscribe: https:\/\/app\.test\.invalid\/u\/[0-9a-f-]{36}\.[A-Za-z0-9_-]{32} \(or reply STOP\)/);
+    expect(sent.headers?.["List-Unsubscribe"]).toMatch(/^<https:\/\/app\.test\.invalid\/u\/.+>$/);
+    expect(sent.headers?.["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
+    // The stored message (what the owner approved) is unchanged; the footer is added only at send.
+    const stored = await asService(async (db) => (await db.query<Message>(`select body from messages where id = $1`, [m.id]))[0]);
+    expect(stored.body).not.toContain("Unsubscribe:");
+    vi.stubEnv("APP_URL", "");
+  });
 });

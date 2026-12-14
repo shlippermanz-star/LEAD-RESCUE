@@ -355,6 +355,7 @@ export async function saveBusinessAction(_: ActionState, form: FormData): Promis
         pricing_notes: z.string().max(2000),
         policies: z.string().max(3000),
         timezone: z.string().max(60),
+        mailing_address: z.string().trim().max(300).default(""),
         avg_job_value: z.coerce.number().min(0).max(1_000_000),
         slotMinutes: z.coerce.number().int().min(15).max(480),
         leadTimeHours: z.coerce.number().int().min(0).max(168),
@@ -377,12 +378,13 @@ export async function saveBusinessAction(_: ActionState, form: FormData): Promis
     await asUser(user.id, async (db) => {
       await db.query(
         `update businesses set name=$2, industry=$3, description=$4, services=$5, service_areas=$6, phone=$7, email=$8, website=$9, pricing_notes=$10, policies=$11, timezone=$12,
-           avg_job_value_cents=$13, hours=$14, booking_prefs = booking_prefs || $15::jsonb where id = $1`,
+           avg_job_value_cents=$13, hours=$14, booking_prefs = booking_prefs || $15::jsonb, mailing_address=$16 where id = $1`,
         [
           business.id, s.name, s.industry, s.description, JSON.stringify(services),
           JSON.stringify(s.service_areas.split(",").map((x) => x.trim()).filter(Boolean)),
           s.phone, s.email, s.website, s.pricing_notes, s.policies, s.timezone, Math.round(s.avg_job_value * 100), JSON.stringify(hours),
           JSON.stringify({ slotMinutes: s.slotMinutes, leadTimeHours: s.leadTimeHours, daysAhead: s.daysAhead, emergencyService: f.emergencyService === "on" }),
+          s.mailing_address,
         ],
       );
       await audit(db, { business_id: business.id, actor_id: user.id, actor_type: "user", action: "business.updated", entity_type: "business", entity_id: business.id });

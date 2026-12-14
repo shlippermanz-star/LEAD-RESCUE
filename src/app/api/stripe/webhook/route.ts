@@ -1,0 +1,43 @@
+import { NextResponse } from "next/server";
+import type Stripe from "stripe";
+import { stripe } from "@/lib/billing/stripe";
+import { asService } from "@/lib/db/client";
+import { audit } from "@/lib/data/repo";
+
+export async function POST(req: Request) {
+  const s = stripe();
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!s || !secret) return NextResponse.json({ error: "Stripe not configured" }, { status: 503 });
+  let event: Stripe.Event;
+  try {
+    event = s.webhooks.constructEvent(await req.text(), req.headers.get("stripe-signature") ?? "", secret);
+  } catch {
+    return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
+  }
+  await asService(async (db) => {
+    const fresh = await db.query(`insert into processed_webhooks(id, source) values ($1,'stripe') on conflict do nothing returning id`, [event.id]);
+    if (!fresh.length) return; // already handled (Stripe retries)
+    if (event.type === "checkout.session.completed") {
+      const cs = event.data.object as Stripe.Checkout.Session;
+      const bid = cs.metadata?.business_id;
+      if (bid) {
+        await db.query(`update subscriptions set plan = $2, status = 'active', stripe_customer_id = $3, stripe_subscription_id = $4, updated_at = now() where business_id = $1`, [bid, cs.metadata?.plan ?? "starter", String(cs.customer ?? ""), String(cs.subscription ?? "")]);
+        await audit(db, { business_id: bid, actor_type: "system", action: "billing.checkout_completed", meta: { plan: cs.metadata?.plan } });
+      }
+    }
+    if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
+      const sub = event.data.object as Stripe.Subscription;
+      const bid = sub.metadata?.business_id;
+      if (bid) {
+        const periodEnd = (sub as unknown as { current_period_end?: number }).current_period_end ?? sub.items?.data?.[0]?.current_period_end;
+        await db.query(`update subscriptions set status = $2, plan = coalesce($3, plan), current_period_end = $4, updated_at = now() where business_id = $1`, [
+          bid,
+          event.type === "customer.subscription.deleted" ? "canceled" : sub.status,
+          sub.metadata?.plan ?? null,
+          periodEnd ? new Date(periodEnd * 1000) : null,
+        ]);
+      }
+    }
+  });
+  return NextResponse.json({ received: true });
+}

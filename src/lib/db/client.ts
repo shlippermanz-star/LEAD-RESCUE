@@ -61,7 +61,7 @@ async function createPostgresDriver(url: string): Promise<Driver> {
     async transaction(fn) {
       return sql.begin(async (tx) =>
         fn({ query: async (text, params) => (await tx.unsafe(text, (params ?? []) as never[])) as never }),
-      ) as Promise<never>;
+      ) as unknown as Promise<never>;
     },
     close: () => sql.end(),
   };

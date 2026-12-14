@@ -1,26 +1,46 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-bg: #0a0b0d;
+  --color-surface: #101114;
+  --color-raised: #16171b;
+  --color-hover: #1c1d22;
+  --color-line: #222429;
+  --color-line-strong: #2e3036;
+  --color-fg: #ececee;
+  --color-muted: #8b8f98;
+  --color-faint: #5d616b;
+  --color-accent: #ff6b3d;
+  --color-accent-soft: #ff6b3d1f;
+  --color-ok: #3ecf8e;
+  --color-warn: #f5b544;
+  --color-bad: #f2555a;
+  --color-info: #6ea8fe;
+  --color-violet: #a78bfa;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --animate-fade-in: fade-in 0.35s ease-out both;
+  --animate-rise: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pulse-dot: pulse-dot 2s ease-in-out infinite;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@keyframes pulse-dot { 0%, 100% { opacity: 1 } 50% { opacity: 0.35 } }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html { color-scheme: dark; }
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: #ff6b3d55; }
+* { scrollbar-width: thin; scrollbar-color: #2e3036 transparent; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+.grid-bg {
+  background-image: linear-gradient(to right, #ffffff08 1px, transparent 1px), linear-gradient(to bottom, #ffffff08 1px, transparent 1px);
+  background-size: 48px 48px;
 }

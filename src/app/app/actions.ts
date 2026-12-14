@@ -1,0 +1,399 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireWorkspace } from "@/lib/auth";
+import { asService, asUser } from "@/lib/db/client";
+import { audit, logEvent } from "@/lib/data/repo";
+import { approveMessage, confirmAppointment, deliverMessage, ingestLead, recordInboundReply, rejectMessage, tick } from "@/lib/agent/engine";
+import { cancelJobs } from "@/lib/jobs/queue";
+import { DEMO_REPLIES, DEMO_SCENARIOS } from "@/lib/demo/seed";
+import { LEAD_STATUSES, type Hours } from "@/lib/types";
+import { rateLimit } from "@/lib/rate-limit";
+
+export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
+
+const uuid = z.string().uuid();
+
+/** Confirms (through RLS, as the user) that a row belongs to the user's business. */
+async function owns(userId: string, table: "leads" | "messages" | "appointments", id: string) {
+  const rows = await asUser(userId, (db) => db.query<{ business_id: string }>(`select business_id from ${table} where id = $1`, [id]));
+  if (!rows[0]) throw new Error("Not found");
+  return rows[0].business_id;
+}
+
+function refresh() {
+  revalidatePath("/app", "layout");
+}
+
+async function guard(fn: () => Promise<string | void>): Promise<ActionState> {
+  try {
+    const message = await fn();
+    refresh();
+    return { ok: true, message: message || undefined };
+  } catch (e) {
+    if (e && typeof e === "object" && "digest" in e && String((e as { digest: string }).digest).startsWith("NEXT_REDIRECT")) throw e;
+    return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
+  }
+}
+
+/* ---------------- messages ---------------- */
+
+export async function approveMessageAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    const id = uuid.parse(form.get("messageId"));
+    await owns(user.id, "messages", id);
+    const body = z.string().max(10000).optional().parse(form.get("body") ?? undefined);
+    const subject = z.string().max(300).optional().parse(form.get("subject") ?? undefined);
+    await approveMessage(id, user.id, { body, subject });
+    await deliverMessage(id); // send immediately; the queued job is an idempotent safety net
+    await tick({ businessId: business.id });
+    return business.is_demo ? "Approved. Demo mode: the email was recorded but not actually sent." : "Approved and sent.";
+  });
+}
+
+export async function rejectMessageAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user } = await requireWorkspace();
+    const id = uuid.parse(form.get("messageId"));
+    await owns(user.id, "messages", id);
+    await rejectMessage(id, user.id);
+    return "Draft discarded.";
+  });
+}
+
+export async function sendManualMessageAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    const leadId = uuid.parse(form.get("leadId"));
+    await owns(user.id, "leads", leadId);
+    const body = z.string().trim().min(2).max(10000).parse(form.get("body"));
+    const id = await asService(async (db) => {
+      const lead = (await db.query<{ name: string; service_requested: string; opted_out: boolean }>(`select name, service_requested, opted_out from leads where id = $1`, [leadId]))[0];
+      if (lead.opted_out) throw new Error("This customer opted out. Messages cannot be sent.");
+      const m = (
+        await db.query<{ id: string }>(
+          `insert into messages(business_id, lead_id, direction, kind, status, subject, body, approved_by) values ($1,$2,'outbound','manual','approved',$3,$4,$5) returning id`,
+          [business.id, leadId, `Re: your ${lead.service_requested.toLowerCase() || "request"}`, body, user.id],
+        )
+      )[0];
+      await audit(db, { business_id: business.id, actor_id: user.id, actor_type: "user", action: "message.manual", entity_type: "message", entity_id: m.id });
+      return m.id;
+    });
+    await deliverMessage(id);
+    return business.is_demo ? "Recorded (demo: not actually sent)." : "Message sent.";
+  });
+}
+
+/* ---------------- leads ---------------- */
+
+const newLeadSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(120),
+  email: z.string().trim().email("Valid email required").max(200),
+  phone: z.string().trim().max(40).optional().default(""),
+  inquiry: z.string().trim().min(5, "Describe the inquiry").max(5000),
+  service: z.string().trim().max(120).optional().default(""),
+  source: z.string().trim().max(40).default("manual"),
+});
+
+export async function createLeadAction(_: ActionState, form: FormData): Promise<ActionState> {
+  let leadId = "";
+  const res = await guard(async () => {
+    const { user, business } = await requireWorkspace();
+    const data = newLeadSchema.parse(Object.fromEntries(form));
+    const lead = await ingestLead({ businessId: business.id, ...data, isDemo: business.is_demo }, { type: "user", id: user.id });
+    await tick({ businessId: business.id });
+    leadId = lead.id;
+  });
+  if (res?.ok && leadId) redirect(`/app/leads/${leadId}`);
+  return res;
+}
+
+export async function updateLeadStatusAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user } = await requireWorkspace();
+    const id = uuid.parse(form.get("leadId"));
+    const status = z.enum(LEAD_STATUSES).parse(form.get("status"));
+    const wonValue = form.get("wonValue") ? Math.round(z.coerce.number().min(0).max(10_000_000).parse(form.get("wonValue")) * 100) : null;
+    const lostReason = z.string().max(200).optional().parse(form.get("lostReason") ?? undefined);
+    await asUser(user.id, async (db) => {
+      const r = await db.query<{ business_id: string }>(
+        `update leads set status = $2, won_value_cents = case when $2 = 'won' then coalesce($3, won_value_cents) else won_value_cents end,
+           lost_reason = case when $2 = 'lost' then coalesce($4, 'Marked lost manually') else lost_reason end,
+           next_action = case when $2 in ('won','lost') then '' else next_action end,
+           next_action_at = case when $2 in ('won','lost') then null else next_action_at end,
+           needs_human = case when $2 in ('won','lost') then false else needs_human end, updated_at = now()
+         where id = $1 returning business_id`,
+        [id, status, wonValue, lostReason || null],
+      );
+      if (!r[0]) throw new Error("Not found");
+      await audit(db, { business_id: r[0].business_id, actor_id: user.id, actor_type: "user", action: "lead.status_changed", entity_type: "lead", entity_id: id, meta: { status } });
+    });
+    if (["won", "lost", "appointment_booked"].includes(status)) await asService((db) => cancelJobs(db, id, ["send_followup"]));
+    await asService(async (db) => {
+      const l = (await db.query<{ business_id: string; name: string }>(`select business_id, name from leads where id = $1`, [id]))[0];
+      await logEvent(db, { business_id: l.business_id, lead_id: id, type: `lead.${status}`, status: status === "won" ? "success" : "info", title: `${l.name} moved to ${status.replace("_", " ")} by a team member` });
+    });
+    return "Status updated.";
+  });
+}
+
+export async function resolveHumanAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user } = await requireWorkspace();
+    const id = uuid.parse(form.get("leadId"));
+    await asUser(user.id, (db) => db.query(`update leads set needs_human = false, human_reason = '' where id = $1`, [id]));
+    return "Marked as handled.";
+  });
+}
+
+export async function deleteLeadAction(form: FormData) {
+  const { user } = await requireWorkspace();
+  const id = uuid.parse(form.get("leadId"));
+  await asUser(user.id, async (db) => {
+    const r = await db.query<{ business_id: string }>(`delete from leads where id = $1 returning business_id`, [id]);
+    if (r[0]) await audit(db, { business_id: r[0].business_id, actor_id: user.id, actor_type: "user", action: "lead.deleted", entity_type: "lead", entity_id: id });
+  });
+  refresh();
+  redirect("/app/leads");
+}
+
+/* ---------------- appointments ---------------- */
+
+export async function confirmAppointmentAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    const id = uuid.parse(form.get("appointmentId"));
+    await owns(user.id, "appointments", id);
+    await confirmAppointment(id, user.id);
+    await tick({ businessId: business.id });
+    return "Appointment confirmed. A confirmation email was drafted for your approval.";
+  });
+}
+
+export async function updateAppointmentAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user } = await requireWorkspace();
+    const id = uuid.parse(form.get("appointmentId"));
+    const status = z.enum(["cancelled", "completed"]).parse(form.get("status"));
+    await asUser(user.id, async (db) => {
+      const r = await db.query<{ business_id: string }>(`update appointments set status = $2 where id = $1 returning business_id`, [id, status]);
+      if (!r[0]) throw new Error("Not found");
+      await audit(db, { business_id: r[0].business_id, actor_id: user.id, actor_type: "user", action: `appointment.${status}`, entity_type: "appointment", entity_id: id });
+    });
+    return `Appointment ${status}.`;
+  });
+}
+
+export async function createAppointmentAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    const data = z
+      .object({ title: z.string().trim().min(1).max(200), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), time: z.string().regex(/^\d{2}:\d{2}$/), minutes: z.coerce.number().int().min(15).max(600) })
+      .parse(Object.fromEntries(form));
+    const { zonedTimeToUtc } = await import("@/lib/agent/scheduling");
+    const [y, m, d] = data.date.split("-").map(Number);
+    const [hh, mm] = data.time.split(":").map(Number);
+    const start = zonedTimeToUtc(y, m, d, hh, mm, business.timezone);
+    const end = new Date(start.getTime() + data.minutes * 60000);
+    await asUser(user.id, (db) => db.query(`insert into appointments(business_id, starts_at, ends_at, status, title, created_by) values ($1,$2,$3,'confirmed',$4,'user')`, [business.id, start, end, data.title]));
+    return "Appointment added.";
+  });
+}
+
+/* ---------------- agent controls ---------------- */
+
+export async function setAgentStateAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    const op = z.enum(["pause", "resume", "stop", "unstop"]).parse(form.get("op"));
+    const sql = {
+      pause: `update agent_settings set agent_paused = true, updated_at = now() where business_id = $1`,
+      resume: `update agent_settings set agent_paused = false, updated_at = now() where business_id = $1`,
+      stop: `update agent_settings set emergency_stop = true, agent_paused = true, updated_at = now() where business_id = $1`,
+      unstop: `update agent_settings set emergency_stop = false, updated_at = now() where business_id = $1`,
+    }[op];
+    await asUser(user.id, async (db) => {
+      await db.query(sql, [business.id]);
+      await audit(db, { business_id: business.id, actor_id: user.id, actor_type: "user", action: `agent.${op}`, entity_type: "agent", entity_id: business.id });
+    });
+    const titles = { pause: "Agent paused by a team member", resume: "Agent resumed", stop: "EMERGENCY STOP — all automated outbound actions halted", unstop: "Emergency stop lifted (agent remains paused until resumed)" };
+    await asService((db) => logEvent(db, { business_id: business.id, type: `agent.${op}`, status: op === "stop" ? "error" : "info", title: titles[op] }));
+    return titles[op];
+  });
+}
+
+export async function runAgentNowAction(): Promise<ActionState> {
+  return guard(async () => {
+    const { business } = await requireWorkspace();
+    if (!(await rateLimit(`tick:${business.id}`, 20, 60))) throw new Error("Slow down a little.");
+    const r = await tick({ businessId: business.id });
+    return `Agent ran ${r.claimed} task${r.claimed === 1 ? "" : "s"} (${r.succeeded} succeeded${r.failed ? `, ${r.failed} failed` : ""}${r.retried ? `, ${r.retried} will retry` : ""}).`;
+  });
+}
+
+export async function retryJobAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    const id = uuid.parse(form.get("jobId"));
+    const ok = await asUser(user.id, (db) => db.query(`select 1 from jobs where id = $1`, [id]));
+    if (!ok.length) throw new Error("Not found");
+    await asService((db) => db.query(`update jobs set status = 'queued', attempts = 0, run_at = now(), finished_at = null where id = $1 and status = 'failed'`, [id]));
+    await tick({ businessId: business.id });
+    return "Retry queued.";
+  });
+}
+
+/* ---------------- interactive demo ---------------- */
+
+export async function demoInquiryAction(_: ActionState, form: FormData): Promise<ActionState> {
+  let leadId = "";
+  const res = await guard(async () => {
+    const { user, business } = await requireWorkspace();
+    if (!business.is_demo) throw new Error("The simulator is only available in demo workspaces.");
+    if (!(await rateLimit(`demo:${business.id}`, 30, 300))) throw new Error("Demo rate limit reached; wait a few minutes.");
+    const custom = String(form.get("inquiry") ?? "").trim();
+    const sc = DEMO_SCENARIOS.find((s) => s.id === form.get("scenario"));
+    const name = sc?.name ?? (String(form.get("name") ?? "").trim() || "Demo Customer");
+    const inquiry = custom || sc?.inquiry;
+    if (!inquiry) throw new Error("Pick a scenario or type an inquiry.");
+    const lead = await ingestLead(
+      { businessId: business.id, name, email: `${name.toLowerCase().replace(/[^a-z]+/g, ".")}.${Date.now() % 100000}@demo.leadrescue.invalid`, inquiry: inquiry.slice(0, 2000), source: "demo", isDemo: true },
+      { type: "user", id: user.id },
+    );
+    await tick({ businessId: business.id });
+    leadId = lead.id;
+  });
+  if (res?.ok && leadId) redirect(`/app/leads/${leadId}?demo=1`);
+  return res;
+}
+
+export async function demoReplyAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    if (!business.is_demo) throw new Error("Simulated replies are only available in demo workspaces.");
+    const leadId = uuid.parse(form.get("leadId"));
+    await owns(user.id, "leads", leadId);
+    const preset = DEMO_REPLIES.find((r) => r.id === form.get("preset"));
+    const body = (String(form.get("body") ?? "").trim() || preset?.body || "").slice(0, 2000);
+    if (!body) throw new Error("Type a reply or pick a preset.");
+    await recordInboundReply({ leadId, body, subject: "Re: your request (simulated customer reply)" });
+    await tick({ businessId: business.id });
+    return "Simulated customer reply received and processed by the agent.";
+  });
+}
+
+export async function demoFastForwardAction(): Promise<ActionState> {
+  return guard(async () => {
+    const { business } = await requireWorkspace();
+    if (!business.is_demo) throw new Error("Time travel is only available in demo workspaces.");
+    const n = await asService(async (db) => {
+      const r = await db.query(`update jobs set run_at = now() where business_id = $1 and status = 'queued' and type = 'send_followup' returning id`, [business.id]);
+      await logEvent(db, { business_id: business.id, type: "demo.fast_forward", status: "info", title: `Demo: fast-forwarded ${r.length} scheduled follow-up(s) to now` });
+      return r.length;
+    });
+    const t = await tick({ businessId: business.id });
+    return `Fast-forwarded ${n} follow-up${n === 1 ? "" : "s"}; agent processed ${t.claimed} task(s).`;
+  });
+}
+
+/* ---------------- settings ---------------- */
+
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+
+export async function saveBusinessAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    const f = Object.fromEntries(form);
+    const s = z
+      .object({
+        name: z.string().trim().min(1).max(120),
+        industry: z.string().trim().max(40),
+        description: z.string().max(2000),
+        services: z.string().max(5000),
+        service_areas: z.string().max(1000),
+        phone: z.string().max(40),
+        email: z.string().max(200),
+        website: z.string().max(200),
+        pricing_notes: z.string().max(2000),
+        policies: z.string().max(3000),
+        timezone: z.string().max(60),
+        avg_job_value: z.coerce.number().min(0).max(1_000_000),
+        slotMinutes: z.coerce.number().int().min(15).max(480),
+        leadTimeHours: z.coerce.number().int().min(0).max(168),
+        daysAhead: z.coerce.number().int().min(1).max(60),
+      })
+      .parse(f);
+    const hours: Hours = {};
+    for (const d of DAYS) hours[d] = f[`${d}_open`] && f[`${d}_close`] && f[`${d}_on`] ? { open: String(f[`${d}_open`]), close: String(f[`${d}_close`]) } : null;
+    const services = s.services
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => {
+        const [name, ...rest] = l.split("|").map((x) => x.trim());
+        return { name, description: rest[0] || undefined, priceInfo: rest[1] || undefined };
+      });
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: s.timezone });
+    } catch {
+      throw new Error("Unknown timezone");
+    }
+    await asUser(user.id, async (db) => {
+      await db.query(
+        `update businesses set name=$2, industry=$3, description=$4, services=$5, service_areas=$6, phone=$7, email=$8, website=$9, pricing_notes=$10, policies=$11, timezone=$12,
+           avg_job_value_cents=$13, hours=$14, booking_prefs = booking_prefs || $15::jsonb where id = $1`,
+        [
+          business.id, s.name, s.industry, s.description, JSON.stringify(services),
+          JSON.stringify(s.service_areas.split(",").map((x) => x.trim()).filter(Boolean)),
+          s.phone, s.email, s.website, s.pricing_notes, s.policies, s.timezone, Math.round(s.avg_job_value * 100), JSON.stringify(hours),
+          JSON.stringify({ slotMinutes: s.slotMinutes, leadTimeHours: s.leadTimeHours, daysAhead: s.daysAhead, emergencyService: f.emergencyService === "on" }),
+        ],
+      );
+      await audit(db, { business_id: business.id, actor_id: user.id, actor_type: "user", action: "business.updated", entity_type: "business", entity_id: business.id });
+    });
+    return "Business profile saved.";
+  });
+}
+
+export async function saveAgentAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business, settings } = await requireWorkspace();
+    const f = Object.fromEntries(form);
+    const s = z
+      .object({
+        personality: z.string().max(1500),
+        tone: z.enum(["friendly", "professional", "concise"]),
+        signature: z.string().max(500),
+        custom_instructions: z.string().max(3000),
+        template_initial: z.string().max(3000),
+        template_followup: z.string().max(3000),
+        delays: z.string().regex(/^\s*\d+(\s*,\s*\d+)*\s*$/, "Follow-up timing must be hours separated by commas, e.g. 24, 72, 168"),
+        max_followups: z.coerce.number().int().min(0).max(10),
+        model: z.string().max(80),
+      })
+      .parse(f);
+    const approvals = ["initial_reply", "followup", "reply", "booking"].filter((k) => f[`approve_${k}`] === "on");
+    const wantsAuto = f.auto_send === "on";
+    if (wantsAuto && !settings.auto_send_enabled && f.authorize !== "on") throw new Error("To enable automatic sending you must tick the authorisation box.");
+    const delays = s.delays.split(",").map((x) => Math.max(1, Math.min(24 * 60, Number(x.trim()))));
+    await asUser(user.id, async (db) => {
+      await db.query(
+        `update agent_settings set personality=$2, tone=$3, signature=$4, custom_instructions=$5, templates=$6, followup_delays_hours=$7, max_followups=$8,
+           approval_required=$9, model=$10, auto_send_enabled=$11,
+           auto_send_authorized_at = case when $11 and not auto_send_enabled then now() when not $11 then null else auto_send_authorized_at end,
+           auto_send_authorized_by = case when $11 and not auto_send_enabled then $12::uuid when not $11 then null else auto_send_authorized_by end,
+           updated_at = now() where business_id = $1`,
+        [
+          business.id, s.personality, s.tone, s.signature, s.custom_instructions,
+          JSON.stringify({ initial: s.template_initial || undefined, followup: s.template_followup || undefined }),
+          JSON.stringify(delays), s.max_followups, JSON.stringify(approvals), s.model || null, wantsAuto, user.id,
+        ],
+      );
+      await audit(db, { business_id: business.id, actor_id: user.id, actor_type: "user", action: wantsAuto && !settings.auto_send_enabled ? "agent.autosend_authorized" : "agent.settings_updated", entity_type: "agent", entity_id: business.id });
+    });
+    return "Agent settings saved.";
+  });
+}

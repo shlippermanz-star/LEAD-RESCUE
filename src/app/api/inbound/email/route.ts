@@ -4,7 +4,7 @@ import { asService } from "@/lib/db/client";
 import { recordInboundReply, tick } from "@/lib/agent/engine";
 import { tokenFromAddress } from "@/lib/email/provider";
 import { logEvent } from "@/lib/data/repo";
-import { safeEqual } from "@/lib/security";
+import { readBodyLimited, safeEqual } from "@/lib/security";
 import { stripQuotedReply } from "@/lib/email/reply";
 
 /**
@@ -24,7 +24,11 @@ const schema = z.object({
 export async function POST(req: Request) {
   if (!process.env.INBOUND_EMAIL_SECRET) return NextResponse.json({ error: "Inbound email not configured" }, { status: 503 });
   if (!safeEqual(req.headers.get("x-inbound-secret"), process.env.INBOUND_EMAIL_SECRET)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const parsed = schema.safeParse(await req.json().catch(() => null));
+  const raw = await readBodyLimited(req, 512_000);
+  if (raw === null) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  let json: unknown = null;
+  try { json = JSON.parse(raw); } catch { /* invalid JSON → 400 below */ }
+  const parsed = schema.safeParse(json);
   if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   const p = parsed.data;
   const toList = Array.isArray(p.to) ? p.to : [p.to];

@@ -3,14 +3,17 @@ import type Stripe from "stripe";
 import { stripe } from "@/lib/billing/stripe";
 import { asService } from "@/lib/db/client";
 import { audit } from "@/lib/data/repo";
+import { readBodyLimited } from "@/lib/security";
 
 export async function POST(req: Request) {
   const s = stripe();
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!s || !secret) return NextResponse.json({ error: "Stripe not configured" }, { status: 503 });
+  const raw = await readBodyLimited(req, 1_000_000);
+  if (raw === null) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
   let event: Stripe.Event;
   try {
-    event = s.webhooks.constructEvent(await req.text(), req.headers.get("stripe-signature") ?? "", secret);
+    event = s.webhooks.constructEvent(raw, req.headers.get("stripe-signature") ?? "", secret);
   } catch {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }

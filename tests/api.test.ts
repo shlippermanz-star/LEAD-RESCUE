@@ -82,6 +82,26 @@ describe("public inquiry API", () => {
     const bad = await inquiryPOST(new Request(`http://test/api/public/inquiry/${biz.slug}`, { method: "POST", headers: { "content-type": "application/json", ...ip(6) }, body: "{not json" }), { params: Promise.resolve({ slug: biz.slug }) });
     expect(bad.status).toBe(400);
   });
+
+  it("stops reading a huge streamed body even without a Content-Length header", async () => {
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(c) { pulled++; c.enqueue(new Uint8Array(8192).fill(97)); if (pulled > 1000) c.close(); },
+    });
+    const req = new Request(`http://test/api/public/inquiry/${biz.slug}`, { method: "POST", headers: { "content-type": "application/json", ...ip(7) }, body: stream, duplex: "half" } as RequestInit);
+    expect(req.headers.get("content-length")).toBeNull();
+    const res = await inquiryPOST(req, { params: Promise.resolve({ slug: biz.slug }) });
+    expect(res.status).toBe(413);
+    expect(pulled).toBeLessThan(10); // gave up after ~20 KB, not 8 MB
+  });
+
+  it("accepts a plain HTML form post (urlencoded)", async () => {
+    const before = await leadCount();
+    const form = new URLSearchParams({ name: "Form Person (TEST)", email: "formpost@test.invalid", message: "My sink is leaking under the cabinet" });
+    const res = await inquiryPOST(new Request(`http://test/api/public/inquiry/${biz.slug}`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", ...ip(8) }, body: form.toString() }), { params: Promise.resolve({ slug: biz.slug }) });
+    expect(res.status).toBe(200);
+    expect(await leadCount()).toBe(before + 1);
+  });
 });
 
 describe("inbound email webhook", () => {
@@ -114,6 +134,11 @@ describe("inbound email webhook", () => {
     expect(await inboundCount()).toBe(before);
     const ev = await asService(async (db) => db.query(`select 1 from agent_events where lead_id = $1 and type = 'security.sender_mismatch'`, [lead.id]));
     expect(ev.length).toBe(1);
+  });
+
+  it("rejects oversized inbound payloads", async () => {
+    const res = await inbound({ from: lead.email, to: to(), text: "x".repeat(600_000), messageId: "m-big" });
+    expect(res.status).toBe(413);
   });
 
   it("ignores mail with no reply token", async () => {

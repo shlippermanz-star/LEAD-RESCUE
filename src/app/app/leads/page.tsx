@@ -47,7 +47,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
   const tab = (s: string, label: string, n: number) => {
     const p = new URLSearchParams({ ...(q && { q }), ...(s && { status: s }), ...(sort !== "newest" && { sort }) });
     return (
-      <Link key={s || "all"} href={`/app/leads${p.size ? `?${p}` : ""}`} className={cn("flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] transition-colors", status === s && !flagged ? "bg-raised text-fg" : "text-muted hover:text-fg")}>
+      <Link key={s || "all"} href={`/app/leads${p.size ? `?${p}` : ""}`} className={cn("flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[12px] transition-colors", status === s && !flagged ? "bg-raised text-fg" : "text-muted hover:text-fg")}>
         {label} <span className="tabular text-faint">{n}</span>
       </Link>
     );
@@ -85,7 +85,8 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
         {leads.length === 0 ? (
           <EmptyState icon={<Users className="size-5" />} title={total ? "No leads match these filters" : "No leads yet"} description={total ? "Try clearing the search or filters." : `Share your inquiry form (${business.slug}) or add a lead manually.`} />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[860px] text-left text-[13px]">
               <thead className="border-b border-line text-[11px] uppercase tracking-wide text-faint">
                 <tr>
@@ -128,6 +129,30 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
               </tbody>
             </table>
           </div>
+          <ul className="divide-y divide-line md:hidden">
+            {leads.map((l) => (
+              <li key={l.id}>
+                <Link href={`/app/leads/${l.id}`} className="flex gap-3 px-4 py-3 active:bg-raised/40">
+                  <Avatar name={l.name} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-[14px] font-medium">{l.name}</span>
+                      {l.needs_human && <AlertTriangle className="size-3.5 shrink-0 text-bad" aria-label="Needs human" />}
+                      {l.injection_flag && <ShieldAlert className="size-3.5 shrink-0 text-warn" aria-label="Suspicious content" />}
+                      <span className="ml-auto shrink-0 text-[11px] text-faint">{timeAgo(l.created_at)}</span>
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted">{l.ai_summary || l.inquiry}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status={l.status} />
+                      <UrgencyBadge urgency={l.urgency} />
+                      <span className="text-[11px] text-faint">{l.service_requested}</span>
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          </>
         )}
       </Card>
       <p className="mt-2 text-[11px] text-faint">Showing {leads.length} lead{leads.length === 1 ? "" : "s"}.</p>

@@ -53,10 +53,19 @@ export async function createPgliteDriver(dataDir?: string): Promise<Driver> {
   };
 }
 
-async function createPostgresDriver(url: string): Promise<Driver> {
+export async function createPostgresDriver(url: string): Promise<Driver> {
   const postgres = (await import("postgres")).default;
   // prepare:false is required for Supabase's transaction pooler (port 6543)
-  const sql = postgres(url, { prepare: false, max: 5, idle_timeout: 20 });
+  const sql = postgres(url, {
+    prepare: false,
+    max: 5,
+    idle_timeout: 20,
+    // We pass JSON columns as already-serialised strings (same as PGlite). Without this,
+    // postgres.js would JSON.stringify them a second time and store a JSON *string*.
+    types: {
+      json: { to: 114, from: [114, 3802], serialize: (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x)), parse: (x: string) => JSON.parse(x) },
+    },
+  });
   return {
     async transaction(fn) {
       return sql.begin(async (tx) =>

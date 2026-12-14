@@ -14,7 +14,7 @@ const results = [];
 const step = async (name, fn) => {
   try { await fn(); results.push(["PASS", name]); } catch (e) { results.push(["FAIL", name, e.message.split("\n")[0]]); }
 };
-const shot = (n) => page.screenshot({ path: `${shots}/${n}.png`, fullPage: false });
+const shot = async (n) => { await page.waitForTimeout(900); return page.screenshot({ path: `${shots}/${n}.png`, fullPage: false }); };
 
 await step("landing page renders", async () => {
   await page.goto(base);

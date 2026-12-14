@@ -1,6 +1,6 @@
 "use client";
 
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 // Validated (dataviz validator, dark surface #101114): both pass lightness, chroma, CVD and contrast checks.
 export const SERIES = { leads: "#4f8ef0", won: "#2fb57a" };
@@ -27,32 +27,26 @@ export function LeadsTrend({ data }: { data: { day: string; leads: number; won: 
   return (
     <div>
       <div className="mb-2 flex items-center gap-4 text-[11px] text-muted" aria-hidden>
-        <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 rounded" style={{ background: SERIES.leads }} />New leads</span>
-        <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 rounded" style={{ background: SERIES.won }} />Won</span>
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: SERIES.leads }} />New leads</span>
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: SERIES.won }} />Won</span>
       </div>
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
-            <defs>
-              <linearGradient id="lg" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={SERIES.leads} stopOpacity={0.22} />
-                <stop offset="100%" stopColor={SERIES.leads} stopOpacity={0} />
-              </linearGradient>
-            </defs>
+          <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -24 }} barGap={1} barCategoryGap="22%">
             <CartesianGrid vertical={false} stroke="#ffffff0d" />
             <XAxis dataKey="day" tickFormatter={fmtDay} {...AXIS} minTickGap={28} />
             <YAxis allowDecimals={false} {...AXIS} />
             <Tooltip
-              cursor={{ stroke: "#ffffff30", strokeWidth: 1 }}
+              cursor={{ fill: "#ffffff08" }}
               content={({ active, payload, label }) =>
                 active && payload?.length ? (
                   <TipBox title={fmtDay(String(label))} rows={[{ label: "New leads", value: payload[0]?.payload.leads, color: SERIES.leads }, { label: "Won", value: payload[0]?.payload.won, color: SERIES.won }]} />
                 ) : null
               }
             />
-            <Area type="monotone" dataKey="leads" stroke={SERIES.leads} strokeWidth={2} fill="url(#lg)" activeDot={{ r: 4, strokeWidth: 2, stroke: "#101114" }} />
-            <Line type="monotone" dataKey="won" stroke={SERIES.won} strokeWidth={2} dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: "#101114" }} />
-          </AreaChart>
+            <Bar dataKey="leads" fill={SERIES.leads} radius={[3, 3, 0, 0]} maxBarSize={10} />
+            <Bar dataKey="won" fill={SERIES.won} radius={[3, 3, 0, 0]} maxBarSize={10} />
+          </BarChart>
         </ResponsiveContainer>
       </div>
     </div>

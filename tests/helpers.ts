@@ -1,8 +1,21 @@
-import { asService, createPgliteDriver, setDriverForTests } from "@/lib/db/client";
+import { asService, createPgliteDriver, createPostgresDriver, setDriverForTests } from "@/lib/db/client";
 import { createBusinessForUser, type BusinessProfileInput } from "@/lib/data/business";
 import type { Business } from "@/lib/types";
 
+/**
+ * Default: a brand-new in-memory Postgres (PGlite) per test file.
+ * With TEST_DATABASE_URL set: the real Postgres server via the production driver (postgres.js),
+ * wiped clean between test files. See tests/setup-real-postgres.sh.
+ */
 export async function freshDb() {
+  const url = process.env.TEST_DATABASE_URL;
+  if (url) {
+    setDriverForTests(createPostgresDriver(url));
+    await asService(async (db) => {
+      await db.query(`truncate auth.users, public.rate_limits, public.processed_webhooks cascade`);
+    });
+    return;
+  }
   setDriverForTests(createPgliteDriver(undefined)); // in-memory Postgres
   await asService(async () => undefined);
 }

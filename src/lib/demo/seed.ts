@@ -432,7 +432,7 @@ export async function createDemoWorkspace(): Promise<{ userId: string; email: st
   return asService(async (db) => {
     await db.query(`delete from auth.users where email like $1 and created_at < now() - interval '24 hours'`, [`demo+%@${DEMO_EMAIL_DOMAIN}`]);
     const email = `demo+${crypto.randomBytes(6).toString("hex")}@${DEMO_EMAIL_DOMAIN}`;
-    const userId = (await db.query<{ id: string }>(`insert into auth.users(email, encrypted_password) values ($1, '!demo-no-login') returning id`, [email]))[0].id;
+    const userId = (await db.query<{ id: string }>(`insert into auth.users(id, email, encrypted_password, created_at) values (gen_random_uuid(), $1, '!demo-no-login', now()) returning id`, [email]))[0].id;
     const b = await createBusinessForUser(db, userId, { ...DEMO_BUSINESS, name: `${DEMO_BUSINESS.name}`, is_demo: true });
     await db.query(`update agent_settings set signature = $2, custom_instructions = $3 where business_id = $1`, [
       b.id,

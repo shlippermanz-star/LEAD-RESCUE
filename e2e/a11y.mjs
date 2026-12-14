@@ -42,6 +42,12 @@ await page.waitForURL("**/app/leads/**");
 all.push(...(await audit("/app/leads/[id]")));
 const slug = await page.evaluate(async () => (await (await fetch("/app/settings?tab=integrations")).text()).match(/\/f\/([a-z0-9-]+)/)?.[1]);
 if (slug) { await page.goto(`${base}/f/${slug}`); all.push(...(await audit("/f/[slug]"))); }
+// Phone-sized screen: the mobile layouts (card lists, drawers) are different markup.
+await page.setViewportSize({ width: 390, height: 844 });
+for (const p of ["/app", "/app/leads", "/app/inbox", "/app/calendar", "/app/pipeline"]) {
+  await page.goto(base + p);
+  all.push(...(await audit(`${p} (mobile)`)));
+}
 await browser.close();
 
 const bad = all.filter((v) => v.impact === "serious" || v.impact === "critical");

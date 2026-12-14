@@ -33,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const agentState = settings.emergency_stop ? "stopped" : settings.agent_paused ? "paused" : "running";
   return (
     <div className="min-h-dvh">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-fg focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-bg">Skip to content</a>
       <Sidebar business={business.name} counts={counts} isDemo={business.is_demo} agentState={agentState} queued={counts.queued} nextRun={counts.next_run} />
       <div className="lg:pl-60">
         <Topbar email={user.email} agentState={agentState} notifications={notifications} isDemo={business.is_demo} queued={counts.queued} />
@@ -51,7 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Link href="/app/activity" className="ml-auto font-medium hover:underline">Manage →</Link>
           </div>
         )}
-        <main className="mx-auto max-w-[1320px] px-4 py-6 lg:px-8 lg:py-8 animate-fade-in">{children}</main>
+        <main id="main" tabIndex={-1} className="outline-none mx-auto max-w-[1320px] px-4 py-6 lg:px-8 lg:py-8 animate-fade-in">{children}</main>
         <LiveRefresh seconds={20} />
       </div>
     </div>

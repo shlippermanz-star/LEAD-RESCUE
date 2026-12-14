@@ -41,6 +41,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 ::selection { background: #ff6b3d55; }
+/* Keyboard users always see where they are (mouse clicks don't show the ring). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
 * { scrollbar-width: thin; scrollbar-color: #2e3036 transparent; }
 
 .tabular { font-variant-numeric: tabular-nums; }

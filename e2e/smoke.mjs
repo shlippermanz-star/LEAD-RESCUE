@@ -30,6 +30,15 @@ await step("start demo creates sandbox and opens dashboard", async () => {
   await page.getByText("Total leads").waitFor();
   await shot("02-dashboard");
 });
+await step("keyboard: first Tab reveals 'Skip to content', Enter jumps to the page", async () => {
+  await page.goto(base + "/app");
+  await page.getByText("Total leads").waitFor();
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  if (!(await skip.evaluate((el) => el === document.activeElement))) throw new Error("skip link not focused first");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => location.hash === "#main");
+});
 for (const [path, text, n] of [
   ["/app/leads", "Customer", "03-leads"],
   ["/app/pipeline", "Appointment booked", "04-pipeline"],

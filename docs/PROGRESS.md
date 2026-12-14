@@ -14,7 +14,7 @@ _Last updated: 2026-12-14 ~00:00 Toronto._
 
 ## Tests (last run)
 
-- `npm test`: **61/61 pass** on PGlite; also 61/61 against real Postgres 16
+- `npm test`: **65/65 pass** on PGlite; also 65/65 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
 - `npm run e2e` (app on port 3100): **23/23 browser checks pass**.
 - `npm run typecheck` and `next build` clean.

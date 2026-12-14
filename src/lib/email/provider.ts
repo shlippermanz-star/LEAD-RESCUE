@@ -1,6 +1,7 @@
 import type { Business, Lead } from "../types";
 
 export interface OutboundEmail {
+  idempotencyKey?: string;
   to: string;
   fromName: string;
   replyTo: string;
@@ -38,12 +39,25 @@ export function replyToAddress(lead: Pick<Lead, "reply_token">): string {
   return domain ? `reply+${lead.reply_token}@${domain}` : process.env.EMAIL_FROM ?? "no-reply@example.com";
 }
 
+/** Builds a safe From header. EMAIL_FROM may be "addr@x.com" or "Name <addr@x.com>". */
+export function fromHeader(displayName: string, emailFrom = process.env.EMAIL_FROM ?? ""): string {
+  const addr = (emailFrom.match(/<([^>]+)>/)?.[1] ?? emailFrom).trim();
+  const name = displayName.replace(/["\\<>\r\n]/g, "").trim().slice(0, 80);
+  return name ? `"${name}" <${addr}>` : addr;
+}
+
 export async function sendViaResend(msg: OutboundEmail): Promise<SendResult> {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(15_000),
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+      // Same message id => Resend sends at most once, even if we retry after a timeout.
+      ...(msg.idempotencyKey ? { "Idempotency-Key": msg.idempotencyKey } : {}),
+    },
     body: JSON.stringify({
-      from: `${msg.fromName} <${process.env.EMAIL_FROM}>`,
+      from: fromHeader(msg.fromName),
       to: [msg.to],
       reply_to: msg.replyTo,
       subject: msg.subject,

@@ -471,11 +471,26 @@ export async function deliverMessage(messageId: string): Promise<Message> {
     });
   }
 
+  // Claim the message so two workers (or a double-click) can never send it twice.
+  const claimed = await asService((db) =>
+    db.query(
+      `update messages set meta = meta || jsonb_build_object('sending_at', now()) where id = $1 and status = 'approved'
+         and (meta->>'sending_at' is null or (meta->>'sending_at')::timestamptz < now() - interval '5 minutes') returning id`,
+      [msg.id],
+    ),
+  );
+  if (!claimed.length) return msg;
+
   const decision = deliveryDecision(business, lead);
   let providerId: string | null = null;
   if (decision.live) {
-    const r = await sendViaResend({ to: lead.email, fromName: business.name, replyTo: replyToAddress(lead), subject: msg.subject, text: msg.body });
-    providerId = r.providerMessageId;
+    try {
+      const r = await sendViaResend({ to: lead.email, fromName: business.name, replyTo: replyToAddress(lead), subject: msg.subject, text: msg.body, idempotencyKey: `lr-msg-${msg.id}` });
+      providerId = r.providerMessageId;
+    } catch (err) {
+      await asService((db) => db.query(`update messages set meta = meta - 'sending_at' where id = $1`, [msg.id])).catch(() => undefined);
+      throw err;
+    }
   }
 
   return asService(async (db) => {

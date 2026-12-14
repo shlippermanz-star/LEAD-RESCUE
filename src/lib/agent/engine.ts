@@ -383,7 +383,12 @@ export async function processReply(job: Job) {
   if (analysis.chosenSlotIndex && lastOffer?.meta?.slotTimes?.[analysis.chosenSlotIndex - 1]) {
     const start = new Date(lastOffer.meta.slotTimes[analysis.chosenSlotIndex - 1]);
     const end = new Date(start.getTime() + (c.business.booking_prefs.slotMinutes || 60) * 60_000);
-    const held = await asService(async (db) => {
+    // An offer can be answered days later: never hold a time that has already started or passed.
+    const expired = start.getTime() <= Date.now();
+    if (expired) {
+      await asService((db) => logEvent(db, { business_id: c.business.id, lead_id: c.lead.id, type: "booking.slot_expired", status: "info", title: `${c.lead.name} picked a time that has already passed — offering new times` }));
+    }
+    const held = expired ? null : await asService(async (db) => {
       // Serialise slot holds per business so two customers can never grab the same time concurrently.
       await db.query(`select pg_advisory_xact_lock(hashtext($1))`, [`appt:${c.business.id}`]);
       const clash = await db.query(`select 1 from appointments where business_id = $1 and status in ('held','confirmed') and starts_at < $3 and ends_at > $2`, [c.business.id, start, end]);
@@ -405,7 +410,7 @@ export async function processReply(job: Job) {
       await queueOutbound(fresh, "booking", d, { appointmentId: held.id });
       return;
     }
-    // slot was taken in the meantime → offer fresh options
+    // slot was taken in the meantime (or has passed) → offer fresh options
     analysis.wantsBooking = true;
   }
 

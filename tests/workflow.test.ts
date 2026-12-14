@@ -164,6 +164,22 @@ describe("AI agent workflow scenarios (simulated AI, no real email)", () => {
     expect(last.meta.slots?.length ?? 0).toBeGreaterThan(0);
   });
 
+  it("6c. picking a time that has already passed never holds it; fresh times are offered instead", async () => {
+    const l = await newLead("Can I book a visit to look at my furnace filter? Mornings are best.", "Dana Old (TEST)");
+    const [offer] = await outbound(l.id);
+    expect(offer.meta.slots?.length).toBeGreaterThan(0);
+    const past = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    await asService((db) => db.query(`update messages set meta = jsonb_set(meta, '{slotTimes}', $2::jsonb) where id = $1`, [offer.id, JSON.stringify([past, past, past])]));
+    await approveMessage(offer.id, userId);
+    await tick({ businessId: bizId });
+    await recordInboundReply({ leadId: l.id, body: "Option 1 please" });
+    await tick({ businessId: bizId });
+    expect(await asService((db) => db.query(`select 1 from appointments where lead_id = $1`, [l.id]))).toHaveLength(0);
+    const last = (await outbound(l.id)).at(-1)!;
+    expect(last.id).not.toBe(offer.id);
+    expect(last.meta.slotTimes?.every((t) => new Date(t).getTime() > Date.now())).toBe(true);
+  });
+
   it("7. opt-out: all automation stops, pending drafts rejected, no further messages", async () => {
     const l = await newLead("Need a quote for drain cleaning in Toronto, 1 Main St.", "Chris Fox (TEST)");
     await approveMessage((await outbound(l.id))[0].id, userId);

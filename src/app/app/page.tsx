@@ -1,91 +1,204 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Clock, Inbox, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowUpRight, CalendarCheck, CircleDollarSign, Clock, Flame, Gauge, Inbox, Sparkles, Timer, Users, Zap } from "lucide-react";
 import { requireWorkspace } from "@/lib/auth";
 import { asUser } from "@/lib/db/client";
 import { getMetrics } from "@/lib/data/analytics";
 import type { AgentEvent, Lead } from "@/lib/types";
 import { STATUS_LABEL, LEAD_STATUSES } from "@/lib/types";
-import { Avatar, ButtonLink, Card, CardHeader, EmptyState, PageHeader, StatusBadge, UrgencyBadge, cn } from "@/components/ui";
+import { Avatar, ButtonLink, Card, CardHeader, EmptyState, StatusBadge, UrgencyBadge, STATUS_COLOR, cn } from "@/components/ui";
 import { HBars, LeadsTrend } from "@/components/charts";
 import { EventIcon } from "@/components/event-icon";
+import { ActionForm, Submit } from "@/components/action-form";
+import { runAgentNowAction } from "./actions";
 import { duration, money, sourceLabel, timeAgo } from "@/lib/format";
+import { zonedParts } from "@/lib/agent/scheduling";
 
 export const metadata = { title: "Overview" };
 
-function Stat({ label, value, sub, hint, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; hint?: string; tone?: "accent" | "ok" }) {
+const RANGES = [7, 30, 90] as const;
+
+function Kpi({ label, value, sub, icon: Icon, tone, href }: { label: string; value: React.ReactNode; sub?: React.ReactNode; icon: React.ComponentType<{ className?: string }>; tone: string; href?: string }) {
+  const body = (
+    <Card className="hairline-top group h-full p-4 transition-colors hover:border-line-strong">
+      <div className="flex items-start justify-between">
+        <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-faint">{label}</span>
+        <span className={cn("flex size-8 items-center justify-center rounded-lg border", tone)}><Icon className="size-4" /></span>
+      </div>
+      <div className="tabular mt-2 text-[28px] font-semibold leading-none tracking-tight text-gradient">{value}</div>
+      {sub && <div className="mt-2 text-[12px] text-muted">{sub}</div>}
+    </Card>
+  );
+  return href ? <Link href={href}>{body}</Link> : body;
+}
+
+function Delta({ now, prev, suffix = "vs last week" }: { now: number; prev: number; suffix?: string }) {
+  const d = now - prev;
+  if (!prev && !now) return <span className="text-faint">No activity yet</span>;
   return (
-    <div className="bg-surface px-4 py-3.5" title={hint}>
-      <div className="text-[12px] text-muted">{label}</div>
-      <div className={cn("tabular mt-1 text-[22px] font-semibold tracking-tight", tone === "ok" ? "text-ok" : tone === "accent" ? "text-accent" : "text-fg")}>{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-faint">{sub}</div>}
-    </div>
+    <span className={cn("inline-flex items-center gap-1", d > 0 ? "text-ok" : d < 0 ? "text-bad" : "text-muted")}>
+      {d > 0 ? "↑" : d < 0 ? "↓" : "→"} {Math.abs(d)} <span className="text-faint">{suffix}</span>
+    </span>
   );
 }
 
-export default async function Overview() {
+export default async function Overview({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   const { user, business } = await requireWorkspace();
-  const { m, attention, events } = await asUser(user.id, async (db) => ({
-    m: await getMetrics(db, business.id),
+  const sp = await searchParams;
+  const range = RANGES.find((r) => String(r) === sp.range) ?? 30;
+  const { m, attention, events, extra } = await asUser(user.id, async (db) => ({
+    m: await getMetrics(db, business.id, range),
     attention: await db.query<Lead>(
       `select * from leads where business_id = $1 and status not in ('won','lost') and (needs_human or next_action <> '')
        order by needs_human desc, priority_score desc, created_at desc limit 6`,
       [business.id],
     ),
     events: await db.query<AgentEvent & { lead_name: string | null }>(
-      `select e.*, l.name as lead_name from agent_events e left join leads l on l.id = e.lead_id where e.business_id = $1 order by e.created_at desc limit 8`,
+      `select e.*, l.name as lead_name from agent_events e left join leads l on l.id = e.lead_id where e.business_id = $1 order by e.created_at desc limit 7`,
       [business.id],
     ),
+    extra: (
+      await db.query<{ hot: number; today_appts: number; held: number; due_followups: number; next_followup: Date | null; untouched: number }>(
+        `select
+           (select count(*)::int from leads where business_id = $1 and status not in ('won','lost') and priority_score >= 80) as hot,
+           (select count(*)::int from appointments where business_id = $1 and status in ('held','confirmed') and starts_at >= date_trunc('day', now() at time zone $2) at time zone $2 and starts_at < (date_trunc('day', now() at time zone $2) + interval '1 day') at time zone $2) as today_appts,
+           (select count(*)::int from appointments where business_id = $1 and status = 'held') as held,
+           (select count(*)::int from jobs where business_id = $1 and status = 'queued' and type = 'send_followup' and run_at < now() + interval '24 hours') as due_followups,
+           (select min(run_at) from jobs where business_id = $1 and status = 'queued' and type = 'send_followup') as next_followup,
+           (select count(*)::int from leads where business_id = $1 and status = 'new' and first_response_at is null and created_at < now() - interval '15 minutes') as untouched`,
+        [business.id, business.timezone],
+      )
+    )[0],
   }));
-  const weekDelta = m.newThisWeek - m.newPrevWeek;
+  const hour = zonedParts(new Date(), business.timezone).hour;
+  const greeting = hour < 5 ? "Working late" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const maxStage = Math.max(1, ...LEAD_STATUSES.map((s) => m.byStatus[s] ?? 0));
+
+  const briefing = [
+    m.pendingApprovals > 0 && { icon: Inbox, tone: "text-warn", text: `${m.pendingApprovals} drafted message${m.pendingApprovals === 1 ? "" : "s"} waiting for your approval`, href: "/app/inbox", cta: "Review" },
+    m.needsHuman > 0 && { icon: AlertTriangle, tone: "text-bad", text: `${m.needsHuman} lead${m.needsHuman === 1 ? "" : "s"} flagged for a human (emergencies, complaints or suspicious messages)`, href: "/app/leads?flag=human", cta: "Open" },
+    extra.held > 0 && { icon: CalendarCheck, tone: "text-accent", text: `${extra.held} appointment${extra.held === 1 ? "" : "s"} held by the agent and waiting for your confirmation`, href: "/app/calendar", cta: "Confirm" },
+    extra.untouched > 0 && { icon: Timer, tone: "text-warn", text: `${extra.untouched} new lead${extra.untouched === 1 ? " has" : "s have"} had no response for 15+ minutes`, href: "/app/leads?status=new", cta: "View" },
+    extra.due_followups > 0 && { icon: Clock, tone: "text-info", text: `${extra.due_followups} follow-up${extra.due_followups === 1 ? "" : "s"} scheduled in the next 24 hours`, href: "/app/activity", cta: "Details" },
+  ].filter(Boolean) as { icon: typeof Inbox; tone: string; text: string; href: string; cta: string }[];
+
   return (
     <>
-      <PageHeader
-        title={`Good ${new Date().getHours() < 12 ? "morning" : "afternoon"}`}
-        description={`Here's how ${business.name} is converting inquiries into customers.`}
-        actions={
-          <>
-            {m.pendingApprovals > 0 && (
-              <ButtonLink href="/app/inbox" variant="secondary">
-                <Inbox className="size-3.5" /> {m.pendingApprovals} awaiting approval
-              </ButtonLink>
-            )}
-            <ButtonLink href="/app/leads/new" variant="primary">Add lead</ButtonLink>
-          </>
-        }
-      />
+      <div className="mb-7 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-[26px] font-semibold tracking-tight">
+            {greeting}, <span className="bg-gradient-to-r from-accent to-[#ffb38a] bg-clip-text text-transparent">{business.name.split(/[\s&]/)[0]}</span>
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
+            <Link href="/app/leads?sort=priority" className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent/[0.08] px-2.5 py-1 text-accent hover:bg-accent/15"><Flame className="size-3.5" /> {extra.hot} hot lead{extra.hot === 1 ? "" : "s"}</Link>
+            <Link href="/app/calendar" className="inline-flex items-center gap-1.5 rounded-full border border-info/25 bg-info/[0.08] px-2.5 py-1 text-info hover:bg-info/15"><CalendarCheck className="size-3.5" /> {extra.today_appts} appointment{extra.today_appts === 1 ? "" : "s"} today</Link>
+            {extra.next_followup && <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-muted"><Clock className="size-3.5" /> Next follow-up {timeAgo(extra.next_followup)}</span>}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <ActionForm action={runAgentNowAction} showMessage={false}><Submit variant="secondary" pendingText="Running…"><Zap className="size-3.5" /> Run agent now</Submit></ActionForm>
+          <ButtonLink href="/app/leads/new" variant="primary">Add lead</ButtonLink>
+        </div>
+      </div>
 
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-5">
-        <Stat label="Total leads" value={m.totalLeads} sub={`${m.newThisWeek} new this week ${weekDelta === 0 ? "" : `(${weekDelta > 0 ? "+" : ""}${weekDelta} vs last)`}`} />
-        <Stat label="Avg. first response" value={duration(m.avgResponseMinutes)} sub="Inquiry → first reply" tone="accent" />
-        <Stat label="Contacted" value={m.contacted} sub={`${m.awaiting} awaiting reply`} />
-        <Stat label="Appointments booked" value={m.appointmentsBooked} sub="Confirmed or completed" />
-        <Stat label="Conversion rate" value={`${(m.conversionRate * 100).toFixed(1)}%`} sub={`${m.won} won of ${m.totalLeads}`} />
-        <Stat label="Follow-ups sent" value={m.followupsCompleted} sub="By the agent" />
-        <Stat label="Leads recovered" value={m.recovered} sub="Replied after a follow-up" tone="accent" />
-        <Stat label="Confirmed revenue" value={money(m.confirmedRevenueCents)} sub="Won jobs, values you entered" tone="ok" />
-        <Stat label="Recovered revenue" value={money(m.recoveredRevenueCents)} sub="Confirmed, from recovered leads" tone="ok" />
-        <Stat
-          label="Estimated pipeline"
-          value={<span className="text-muted">{money(m.estimatedPipelineCents)}</span>}
-          sub="Estimate: open qualified leads × avg job value"
-          hint="This is an estimate, not confirmed revenue. It multiplies open qualified/booked leads by your configured average job value."
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Kpi label="Total leads" value={m.totalLeads} sub={<Delta now={m.newThisWeek} prev={m.newPrevWeek} />} icon={Users} tone="border-info/25 bg-info/10 text-info" href="/app/leads" />
+        <Kpi label="First response" value={duration(m.avgResponseMinutes)} sub="Average, inquiry → first reply" icon={Gauge} tone="border-accent/25 bg-accent/10 text-accent" />
+        <Kpi label="Booked" value={m.appointmentsBooked} sub="Confirmed or completed visits" icon={CalendarCheck} tone="border-violet/25 bg-violet/10 text-violet" href="/app/calendar" />
+        <Kpi label="Conversion" value={`${(m.conversionRate * 100).toFixed(1)}%`} sub={`${m.won} won of ${m.totalLeads} leads`} icon={ArrowUpRight} tone="border-ok/25 bg-ok/10 text-ok" />
+        <Kpi label="Confirmed revenue" value={money(m.confirmedRevenueCents)} sub={<span className="text-ok">{money(m.recoveredRevenueCents)} from recovered leads</span>} icon={CircleDollarSign} tone="border-ok/25 bg-ok/10 text-ok" />
+      </div>
+      <div className="mt-3 grid grid-cols-2 divide-line overflow-hidden rounded-xl border border-line bg-surface/50 sm:grid-cols-5 sm:divide-x">
+        {[
+          ["Contacted", m.contacted, "leads answered"],
+          ["Awaiting reply", m.awaiting, "customers to hear back"],
+          ["Follow-ups sent", m.followupsCompleted, "by the agent"],
+          ["Leads recovered", m.recovered, "replied after a follow-up"],
+          ["Est. pipeline", money(m.estimatedPipelineCents), "estimate · open × avg job"],
+        ].map(([l, v, s]) => (
+          <div key={l as string} className="px-4 py-3" title={l === "Est. pipeline" ? "Estimate only: open qualified/booked leads × your average job value. Not confirmed revenue." : undefined}>
+            <div className="text-[11px] text-faint">{l}</div>
+            <div className={cn("tabular mt-0.5 text-[17px] font-semibold", l === "Est. pipeline" && "text-muted")}>{v}</div>
+            <div className="text-[11px] text-faint">{s}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+        <Card className="overflow-hidden">
+          <CardHeader title={<span className="flex items-center gap-1.5"><Sparkles className="size-3.5 text-accent" /> Agent briefing</span>} description="What needs you right now, ranked by impact" />
+          {briefing.length ? (
+            <ul className="divide-y divide-line/70">
+              {briefing.map((b) => (
+                <li key={b.text}>
+                  <Link href={b.href} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-white/[0.02]">
+                    <b.icon className={cn("size-4 shrink-0", b.tone)} />
+                    <span className="flex-1 text-[13px] text-fg/90">{b.text}</span>
+                    <span className="flex items-center gap-1 text-[12px] text-muted group-hover:text-fg">{b.cta} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={<Sparkles className="size-5" />} title="Nothing needs you right now" description="The agent is handling replies and follow-ups. New items appear here the moment they need a decision." />
+          )}
+          <div className="border-t border-line/70 px-4 py-4">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-[13px] font-medium">Pipeline</p>
+              <Link href="/app/pipeline" className="text-[12px] text-muted hover:text-fg">Open board →</Link>
+            </div>
+            <div className="space-y-1.5">
+              {LEAD_STATUSES.map((s) => {
+                const n = m.byStatus[s] ?? 0;
+                return (
+                  <Link key={s} href={`/app/leads?status=${s}`} className="group grid grid-cols-[130px_1fr_32px] items-center gap-3 text-[12px]">
+                    <span className="flex items-center gap-2 text-muted group-hover:text-fg"><span className="size-2 rounded-full" style={{ background: STATUS_COLOR[s] }} />{STATUS_LABEL[s]}</span>
+                    <span className="h-6 overflow-hidden rounded-md bg-white/[0.03]">
+                      <span className="block h-full rounded-md transition-all group-hover:brightness-125" style={{ width: `${Math.max(n ? 3 : 0, (n / maxStage) * 100)}%`, background: `linear-gradient(90deg, ${STATUS_COLOR[s]}40, ${STATUS_COLOR[s]}22)`, boxShadow: `inset 0 0 0 1px ${STATUS_COLOR[s]}35` }} />
+                    </span>
+                    <span className="tabular text-right font-medium">{n}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </Card>
+        <Card className="flex flex-col">
+          <CardHeader
+            title={<span className="flex items-center gap-2">Agent activity <span className="inline-flex items-center gap-1 rounded-full bg-ok/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-ok"><span className="live-dot size-1 rounded-full bg-ok" /> LIVE</span></span>}
+            description="Every decision the agent makes, as it happens"
+            action={<Link href="/app/activity" className="text-xs text-muted hover:text-fg">View all →</Link>}
+          />
+          <ul className="flex-1 divide-y divide-line/60">
+            {events.map((e) => (
+              <li key={e.id}>
+                <Link href={e.lead_id ? `/app/leads/${e.lead_id}` : "/app/activity"} className="flex gap-3 px-4 py-2.5 transition-colors hover:bg-white/[0.02]">
+                  <EventIcon type={e.type} status={e.status} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] leading-snug text-fg/90">{e.title}</p>
+                    <p className="mt-0.5 text-[11px] text-faint">{e.lead_name ? `${e.lead_name} · ` : ""}{timeAgo(e.created_at)}</p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+            {events.length === 0 && <li className="py-10 text-center text-xs text-muted">No activity yet.</li>}
+          </ul>
+        </Card>
+      </div>
+
+      <Card className="mt-4">
+        <CardHeader
+          title="Lead volume"
+          description={`New leads and wins by day of inquiry, last ${range} days`}
+          action={
+            <div className="flex rounded-lg border border-line bg-bg p-0.5">
+              {RANGES.map((r) => (
+                <Link key={r} href={`/app?range=${r}`} scroll={false} className={cn("rounded-md px-2.5 py-1 text-[12px]", r === range ? "bg-raised text-fg shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]" : "text-muted hover:text-fg")}>{r}d</Link>
+              ))}
+            </div>
+          }
         />
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader title="Lead volume" description="New leads and wins by day of inquiry, last 30 days" />
-          <div className="p-4">
-            {m.totalLeads ? <LeadsTrend data={m.daily} /> : <EmptyState title="No leads yet" description="Share your inquiry form link from Settings to start capturing leads." />}
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title="Pipeline" description="Leads by current status" action={<Link href="/app/pipeline" className="text-xs text-muted hover:text-fg">Open →</Link>} />
-          <div className="p-4">
-            <HBars data={LEAD_STATUSES.map((s) => ({ label: STATUS_LABEL[s], value: m.byStatus[s] ?? 0 }))} />
-          </div>
-        </Card>
-      </div>
+        <div className="p-4">{m.totalLeads ? <LeadsTrend data={m.daily} /> : <EmptyState title="No leads yet" description="Share your inquiry form link from Settings → Integrations to start capturing leads." />}</div>
+      </Card>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -93,20 +206,16 @@ export default async function Overview() {
           {attention.length === 0 ? (
             <EmptyState icon={<Sparkles className="size-5" />} title="You're all caught up" description="The agent will surface leads here when they need you." />
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="divide-y divide-line/60">
               {attention.map((l) => (
                 <li key={l.id}>
-                  <Link href={`/app/leads/${l.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-raised/50">
+                  <Link href={`/app/leads/${l.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-white/[0.02]">
                     <Avatar name={l.name} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-[13px] font-medium">{l.name}</span>
                         <UrgencyBadge urgency={l.urgency} />
-                        {l.needs_human && (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-bad">
-                            <AlertTriangle className="size-3" /> Human needed
-                          </span>
-                        )}
+                        {l.needs_human && <span className="inline-flex items-center gap-1 text-[11px] text-bad"><AlertTriangle className="size-3" /> Human needed</span>}
                       </div>
                       <div className="truncate text-xs text-muted">{l.needs_human ? l.human_reason : l.next_action || l.ai_summary}</div>
                     </div>
@@ -119,39 +228,13 @@ export default async function Overview() {
           )}
         </Card>
         <Card>
-          <CardHeader title="Agent activity" description="Live log of what the agent is doing" action={<Link href="/app/activity" className="text-xs text-muted hover:text-fg">View all →</Link>} />
-          <ul className="px-4 py-2">
-            {events.map((e) => (
-              <li key={e.id} className="flex gap-2.5 py-2">
-                <EventIcon type={e.type} status={e.status} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[12px] leading-snug text-fg/90">{e.title}</p>
-                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-faint">
-                    <Clock className="size-3" /> {timeAgo(e.created_at)}
-                  </p>
-                </div>
-              </li>
-            ))}
-            {events.length === 0 && <li className="py-6 text-center text-xs text-muted">No activity yet.</li>}
-          </ul>
+          <CardHeader title="Lead sources" description="Where your inquiries come from" />
+          <div className="p-4"><HBars data={m.bySource.map((s) => ({ label: sourceLabel(s.source), value: s.count }))} /></div>
+          <p className="border-t border-line/70 px-4 py-3 text-[11px] leading-relaxed text-faint">
+            Every number on this page is calculated from your real lead, message and appointment records. Revenue marked <b className="text-muted">confirmed</b> comes only from job values you entered when marking a lead won; the pipeline figure is an <b className="text-muted">estimate</b> using your average job value ({money(business.avg_job_value_cents)}).
+          </p>
         </Card>
       </div>
-
-      <Card className="mt-4">
-        <CardHeader title="Lead sources" description="Where your inquiries come from" />
-        <div className="grid gap-6 p-4 md:grid-cols-2">
-          <HBars data={m.bySource.map((s) => ({ label: sourceLabel(s.source), value: s.count }))} />
-          <div className="text-[13px] leading-relaxed text-muted">
-            <p className="flex items-center gap-1.5 font-medium text-fg"><ArrowUpRight className="size-4 text-accent" />How these numbers are calculated</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
-              <li><b className="text-fg/80">Confirmed revenue</b> is the sum of job values you entered when marking leads as won.</li>
-              <li><b className="text-fg/80">Estimated pipeline</b> multiplies open qualified or booked leads by your average job value ({money(business.avg_job_value_cents)}), set in Settings. It is an estimate.</li>
-              <li><b className="text-fg/80">Recovered</b> leads replied only after at least one automated follow-up.</li>
-              <li><b className="text-fg/80">Average first response</b> is the time from inquiry to the first message sent{business.is_demo ? " (simulated in demo)" : ""}.</li>
-            </ul>
-          </div>
-        </div>
-      </Card>
     </>
   );
 }

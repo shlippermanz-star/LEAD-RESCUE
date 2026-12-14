@@ -30,7 +30,11 @@
 
 html { color-scheme: dark; }
 body {
-  background: var(--color-bg);
+  background:
+    radial-gradient(1200px 500px at 70% -10%, rgba(255, 107, 61, 0.055), transparent 60%),
+    radial-gradient(900px 500px at 0% 0%, rgba(110, 168, 254, 0.035), transparent 60%),
+    var(--color-bg);
+  background-attachment: fixed;
   color: var(--color-fg);
   font-family: var(--font-sans);
   font-feature-settings: "ss01", "cv11";
@@ -44,3 +48,22 @@ body {
   background-image: linear-gradient(to right, #ffffff08 1px, transparent 1px), linear-gradient(to bottom, #ffffff08 1px, transparent 1px);
   background-size: 48px 48px;
 }
+
+.text-gradient {
+  background: linear-gradient(180deg, #ffffff 0%, #a9adb6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hairline-top { position: relative; }
+.hairline-top::before {
+  content: ""; position: absolute; inset: 0 16px auto 16px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+}
+@keyframes shimmer { from { background-position: -200% 0 } to { background-position: 200% 0 } }
+.live-dot { position: relative; }
+.live-dot::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 9999px; border: 1px solid currentColor; opacity: 0.5;
+  animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes ping { 75%, 100% { transform: scale(2); opacity: 0 } }

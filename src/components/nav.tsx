@@ -19,7 +19,7 @@ const NAV2 = [
   { href: "/app/billing", label: "Plan & billing", icon: CreditCard },
 ];
 
-export function Sidebar({ business, counts, isDemo, agentState }: { business: string; counts: { approvals: number; human: number }; isDemo: boolean; agentState: "running" | "paused" | "stopped" }) {
+export function Sidebar({ business, counts, isDemo, agentState, queued, nextRun }: { business: string; counts: { approvals: number; human: number }; isDemo: boolean; agentState: "running" | "paused" | "stopped"; queued: number; nextRun: string | null }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const item = (n: { href: string; label: string; icon: React.ComponentType<{ className?: string }>; exact?: boolean; countKey?: "approvals" | "human" }) => {
@@ -32,7 +32,7 @@ export function Sidebar({ business, counts, isDemo, agentState }: { business: st
         onClick={() => setOpen(false)}
         className={cn(
           "group flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors",
-          active ? "bg-raised text-fg" : "text-muted hover:bg-raised/60 hover:text-fg",
+          active ? "bg-gradient-to-r from-white/[0.07] to-white/[0.02] text-fg shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]" : "text-muted hover:bg-raised/60 hover:text-fg",
         )}
       >
         <n.icon className={cn("size-4", active ? "text-fg" : "text-faint group-hover:text-muted")} />
@@ -63,6 +63,7 @@ export function Sidebar({ business, counts, isDemo, agentState }: { business: st
         </div>
       )}
       <div className="mt-auto flex flex-col gap-0.5 px-2 pb-3">
+        <AgentCard state={agentState} queued={queued} nextRun={nextRun} approvals={counts.approvals} />
         {NAV2.map(item)}
         <a href="mailto:support@leadrescue.invalid" className="flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-muted hover:bg-raised/60 hover:text-fg">
           <LifeBuoy className="size-4 text-faint" />
@@ -73,7 +74,7 @@ export function Sidebar({ business, counts, isDemo, agentState }: { business: st
   );
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-line bg-bg lg:block">{content}</aside>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-line/80 bg-[#0b0c0f]/95 backdrop-blur lg:block">{content}</aside>
       <div className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-bg/90 px-3 backdrop-blur lg:hidden">
         <button aria-label="Open menu" onClick={() => setOpen(true)} className="rounded p-1.5 text-muted hover:bg-raised">
           <Menu className="size-5" />
@@ -103,5 +104,23 @@ export function Logo({ className }: { className?: string }) {
       <rect x="1" y="1" width="22" height="22" rx="6" fill="#ff6b3d" />
       <path d="M7 12.5l3.2 3.2L17 8.8" stroke="#0a0b0d" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
+  );
+}
+
+function AgentCard({ state, queued, nextRun, approvals }: { state: "running" | "paused" | "stopped"; queued: number; nextRun: string | null; approvals: number }) {
+  const mins = nextRun ? Math.round((new Date(nextRun).getTime() - Date.now()) / 60000) : null;
+  const next = mins === null ? "No tasks scheduled" : mins <= 0 ? "Next task due now" : mins < 60 ? `Next task in ${mins}m` : mins < 1440 ? `Next task in ${Math.round(mins / 60)}h` : `Next task in ${Math.round(mins / 1440)}d`;
+  const tone = state === "running" ? "from-ok/[0.12] border-ok/20 text-ok" : state === "paused" ? "from-warn/[0.12] border-warn/20 text-warn" : "from-bad/[0.15] border-bad/25 text-bad";
+  return (
+    <Link href="/app/activity" className={cn("mb-2 block rounded-xl border bg-gradient-to-br to-transparent p-3", tone)}>
+      <div className="flex items-center gap-2 text-[12px] font-medium">
+        <span className="live-dot size-1.5 rounded-full bg-current" />
+        {state === "running" ? "Agent working" : state === "paused" ? "Agent paused" : "Emergency stop"}
+      </div>
+      <p className="mt-1 text-[11px] leading-snug text-muted">
+        {queued} task{queued === 1 ? "" : "s"} queued · {next}
+        {approvals > 0 && <><br />{approvals} draft{approvals === 1 ? "" : "s"} waiting for you</>}
+      </p>
+    </Link>
   );
 }

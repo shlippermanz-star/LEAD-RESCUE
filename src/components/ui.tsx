@@ -37,12 +37,12 @@ export function ButtonLink({
 }
 
 export function Card({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-lg border border-line bg-surface", className)} {...p} />;
+  return <div className={cn("rounded-xl border border-line bg-surface/80 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.035),0_1px_2px_rgba(0,0,0,0.4)] backdrop-blur-sm", className)} {...p} />;
 }
 
 export function CardHeader({ title, description, action, className }: { title: React.ReactNode; description?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex items-start justify-between gap-4 border-b border-line px-4 py-3", className)}>
+    <div className={cn("flex items-start justify-between gap-4 border-b border-line/80 px-4 py-3", className)}>
       <div className="min-w-0">
         <h3 className="text-[13px] font-medium text-fg">{title}</h3>
         {description && <p className="mt-0.5 text-xs text-muted">{description}</p>}

@@ -173,7 +173,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                 <div key={a.id} className="rounded-md border border-line p-2.5">
                   <div className="flex items-center gap-2 text-[13px]"><CalendarClock className="size-3.5 text-faint" /> {dateTime(a.starts_at, tz)}</div>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <Badge tone={a.status === "held" ? "warn" : a.status === "confirmed" ? "accent" : a.status === "completed" ? "ok" : "neutral"}>{a.status === "held" ? (isPast(a.starts_at) ? "Held — time passed" : "Held — not confirmed") : a.status}</Badge>
+                    <Badge tone={a.status === "held" ? "warn" : a.status === "confirmed" ? "accent" : a.status === "completed" ? "ok" : "neutral"}>{a.status === "held" ? (isPast(a.starts_at) ? "Held — time passed" : "Held — not confirmed") : a.status.charAt(0).toUpperCase() + a.status.slice(1)}</Badge>
                     {a.status === "held" && isPast(a.starts_at) && (
                       <ActionForm action={updateAppointmentAction} showMessage={false} className="ml-auto"><input type="hidden" name="appointmentId" value={a.id} /><input type="hidden" name="status" value="cancelled" /><Submit size="sm">Cancel hold</Submit></ActionForm>
                     )}

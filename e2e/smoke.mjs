@@ -136,7 +136,7 @@ await step("cancel confirmed appointment → lead back to qualified", async () =
   await page.getByRole("button", { name: /^Cancel appointment on/ }).first().click();
   await page.waitForTimeout(1500);
   await page.reload();
-  await page.getByText("cancelled", { exact: true }).first().waitFor();
+  await page.getByText("Cancelled", { exact: true }).first().waitFor();
   await page.getByText("Qualified").first().waitFor();
   await page.getByText(/Appointment cancelled — offer new times/).first().waitFor();
 });

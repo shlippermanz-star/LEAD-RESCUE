@@ -1,6 +1,6 @@
 # Progress note (read this first when resuming)
 
-_Last updated: 2026-12-14 ~00:50 Toronto. Latest: in-app Help page; simulator no longer treats "not urgent" / "no rush" as an emergency; fewer false "manipulation" flags on normal questions; "don't call me, email instead" is no longer an unsubscribe; business hours + timezone validated (onboarding and settings); form errors read as plain sentences._
+_Last updated: 2026-12-14 ~00:50 Toronto. Latest: in-app Help page; simulator no longer treats "not urgent" / "no rush" as an emergency; fewer false "manipulation" flags on normal questions; "don't call me, email instead" is no longer an unsubscribe; business hours + timezone validated (onboarding and settings); form errors read as plain sentences; duplicate form submissions (double-click) no longer create two leads._
 
 Added since the first note: team invitations, CSV export, website embed code, getting-started
 checklist, private calendar feed (.ics), mobile lead cards, exactly-once email sending, double-booking lock, Claude refusal fallbacks, CI.
@@ -17,7 +17,7 @@ checklist, private calendar feed (.ics), mobile lead cards, exactly-once email s
 
 ## Tests (last run)
 
-- `npm test`: **118/118 pass** on PGlite; also 118/118 against real Postgres 16
+- `npm test`: **119/119 pass** on PGlite; also 119/119 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
 - `npm run e2e` (app on port 3100): **29/29 browser checks pass**.
 - `npm run typecheck` and `next build` clean.

@@ -36,6 +36,21 @@ describe("public inquiry API", () => {
     expect(await leadCount()).toBe(1);
   });
 
+  it("ignores a duplicate submission (double-click / resubmit), even when both arrive at once", async () => {
+    const before = await leadCount();
+    const body = { name: "Double Click", email: "Dup@Test.invalid", message: "Water heater is making a banging noise." };
+    const [a, b] = await Promise.all([inquiry(biz.slug, body, ip(11)), inquiry(biz.slug, body, ip(12))]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    const again = await inquiry(biz.slug, { ...body, email: "dup@test.invalid" }, ip(13));
+    expect(again.status).toBe(200);
+    expect(await leadCount()).toBe(before + 1);
+    // A genuinely new message from the same person is still a new inquiry.
+    await inquiry(biz.slug, { ...body, message: "Also the kitchen tap drips." }, ip(14));
+    expect(await leadCount()).toBe(before + 2);
+    const jobs = await asService((db) => db.query<{ n: number }>(`select count(*)::int as n from jobs j join leads l on l.id = j.lead_id where l.email = 'dup@test.invalid' and j.type = 'process_new_lead'`));
+    expect(jobs[0].n).toBe(2);
+  });
+
   it("rejects invalid input with a helpful message", async () => {
     const res = await inquiry(biz.slug, { name: "", email: "not-an-email", message: "hi" }, ip(2));
     expect(res.status).toBe(400);

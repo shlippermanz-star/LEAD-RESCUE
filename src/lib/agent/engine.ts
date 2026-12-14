@@ -25,12 +25,28 @@ export interface NewLeadInput {
   source?: string;
   isDemo?: boolean;
   createdAt?: Date;
+  /**
+   * Public form submissions: if the same email sent the same message within this many minutes
+   * (double-click, browser resubmit), return the existing lead instead of creating a duplicate.
+   */
+  dedupeMinutes?: number;
 }
 
 export async function ingestLead(input: NewLeadInput, actor: { type: "user" | "customer" | "system"; id?: string | null } = { type: "customer" }): Promise<Lead> {
   return asService(async (db) => {
     const business = await getBusiness(db, input.businessId);
     if (!business) throw new Error("Business not found");
+    if (input.dedupeMinutes) {
+      const email = input.email.trim().toLowerCase().slice(0, 200);
+      // Serialise concurrent submissions from the same address so two simultaneous posts can't both insert.
+      await db.query(`select pg_advisory_xact_lock(hashtext($1))`, [`lead:${business.id}:${email}`]);
+      const dup = await db.query<Lead>(
+        `select * from leads where business_id = $1 and email = $2 and inquiry = $3
+           and created_at > now() - make_interval(mins => $4::int) order by created_at desc limit 1`,
+        [business.id, email, input.inquiry.trim().slice(0, 5000), Math.min(Math.max(1, Math.round(input.dedupeMinutes)), 1440)],
+      );
+      if (dup[0]) return dup[0];
+    }
     const inj = detectInjection(input.inquiry);
     const lead = (
       await db.query<Lead>(

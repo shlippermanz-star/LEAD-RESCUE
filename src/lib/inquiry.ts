@@ -25,7 +25,7 @@ export async function submitPublicInquiry(slug: string, raw: unknown, ip: string
   if (!biz) return { ok: false, error: "Business not found", status: 404 };
   if (!(await rateLimit(`inquiry-biz:${biz.id}`, 200, 3600))) return { ok: false, error: "This business is receiving unusual volume. Please try again later.", status: 429 };
   const d = parsed.data;
-  await ingestLead({ businessId: biz.id, name: d.name, email: d.email, phone: d.phone, inquiry: d.message, service: d.service, source, isDemo: biz.is_demo }, { type: "customer" });
+  await ingestLead({ businessId: biz.id, name: d.name, email: d.email, phone: d.phone, inquiry: d.message, service: d.service, source, isDemo: biz.is_demo, dedupeMinutes: 30 }, { type: "customer" });
   // Respond immediately in the background-friendly way: the job queue does the work; we nudge it once.
   tick({ businessId: biz.id, limit: 5 }).catch(() => undefined);
   return { ok: true };

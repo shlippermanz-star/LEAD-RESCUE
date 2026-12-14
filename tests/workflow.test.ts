@@ -78,7 +78,8 @@ describe("AI agent workflow scenarios (simulated AI, no real email)", () => {
       await tick({ businessId: bizId });
       const pending = (await outbound(l.id)).find((m) => m.status === "pending_approval")!;
       expect(pending.kind).toBe("followup");
-      expect(pending.body).toMatch(/STOP/);
+      // The opt-out line is added to every sent email by the footer (see email/unsubscribe tests), not written into drafts.
+      expect(pending.body).not.toMatch(/reply STOP/);
       await approveMessage(pending.id, userId);
       await tick({ businessId: bizId });
     }

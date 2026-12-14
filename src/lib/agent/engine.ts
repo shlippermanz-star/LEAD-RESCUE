@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { asService, type Db } from "../db/client";
-import { audit, getBusiness, getHistory, getLead, getSettings, logEvent, otherContacts } from "../data/repo";
+import { audit, getBusiness, getHistory, getLead, getSettings, logEvent, otherContactsIn } from "../data/repo";
 import { cancelJobs, enqueue, runDueJobs, type JobHandler } from "../jobs/queue";
 import { deliveryDecision, replyToAddress, sendViaResend } from "../email/provider";
 import type { AgentSettings, Business, GuardrailFlag, Job, Lead, Message, MessageKind } from "../types";
@@ -111,12 +111,11 @@ async function loadCtx(db: Db, leadId: string) {
   const business = (await getBusiness(db, lead.business_id))!;
   const settings = await getSettings(db, lead.business_id);
   const history = await getHistory(db, lead.id);
-  const forbidden = await otherContacts(db, lead.business_id, lead.id);
   const appts = await db.query<{ starts_at: Date; ends_at: Date }>(
     `select starts_at, ends_at from appointments where business_id = $1 and status in ('held','confirmed') and ends_at > now()`,
     [lead.business_id],
   );
-  return { lead, business, settings, history, forbidden, appts };
+  return { lead, business, settings, history, appts };
 }
 
 type Ctx = Awaited<ReturnType<typeof loadCtx>>;
@@ -143,7 +142,11 @@ async function draftWithGuardrails(
   extra: { slots?: string[]; appointmentText?: string; followupNumber?: number; appointmentConfirmed?: boolean } = {},
 ) {
   const brain = getBrain({ isDemo: c.business.is_demo, model: c.settings.model });
-  const gctx = { business: c.business, verifiedSlots: extra.slots, appointmentConfirmed: extra.appointmentConfirmed, forbiddenContacts: c.forbidden };
+  // Guardrails, including a lookup of any contact details in the draft against ALL other leads.
+  const check = async (body: string) => {
+    const forbiddenContacts = await asService((db) => otherContactsIn(db, c.business.id, c.lead, body));
+    return validateDraft(body, { business: c.business, verifiedSlots: extra.slots, appointmentConfirmed: extra.appointmentConfirmed, forbiddenContacts });
+  };
   let mode: string = brain.mode;
   let aiError: string | undefined;
   const req = { ...brainCtx(c), analysis, purpose, ...extra };
@@ -155,11 +158,11 @@ async function draftWithGuardrails(
     mode = "simulated-fallback";
     draft = await createSimulatedBrain().draft(req);
   }
-  let flags = validateDraft(draft.body, gctx);
+  let flags = await check(draft.body);
   if (flags.length && mode === "anthropic") {
     try {
       const revised = await brain.draft({ ...req, revisionNotes: flags.map((f) => f.message) });
-      const revisedFlags = validateDraft(revised.body, gctx);
+      const revisedFlags = await check(revised.body);
       if (revisedFlags.length < flags.length) {
         draft = revised;
         flags = revisedFlags;
@@ -711,10 +714,9 @@ export async function tick(opts: { businessId?: string; limit?: number } = {}) {
  * would respond with their current settings. Writes nothing and sends nothing.
  */
 export async function previewAgent(businessId: string, sample: { name: string; inquiry: string }) {
-  const { business, settings, forbidden } = await asService(async (db) => ({
+  const { business, settings } = await asService(async (db) => ({
     business: (await getBusiness(db, businessId))!,
     settings: await getSettings(db, businessId),
-    forbidden: await otherContacts(db, businessId, "00000000-0000-0000-0000-000000000000"),
   }));
   const now = new Date();
   const lead: Lead = {
@@ -725,7 +727,7 @@ export async function previewAgent(businessId: string, sample: { name: string; i
     lost_reason: "", reply_token: "", is_demo: business.is_demo, created_at: now, updated_at: now,
   };
   const injection = detectInjection(sample.inquiry);
-  const c: Ctx = { lead, business, settings, history: [], forbidden, appts: [] };
+  const c: Ctx = { lead, business, settings, history: [], appts: [] };
   const a = await analyzeSafely(c, sample.inquiry);
   const d = await draftWithGuardrails({ ...c, lead: { ...lead, service_requested: a.analysis.service, urgency: a.analysis.urgency, needs_human: a.analysis.needsHuman, injection_flag: injection.flagged } }, a.analysis, "initial");
   const approval = requiresApproval(settings, "initial", d.flags, { needs_human: a.analysis.needsHuman, injection_flag: injection.flagged });

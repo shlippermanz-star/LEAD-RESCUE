@@ -39,11 +39,30 @@ export async function audit(
   );
 }
 
-/** Emails/phones of OTHER leads in the business — used by guardrails to detect leaks. */
-export async function otherContacts(db: Db, businessId: string, leadId: string): Promise<string[]> {
+/**
+ * Contact details written in `text` that belong to ANY other lead of the business (not just recent ones).
+ * Used by the guardrails to stop a draft leaking another customer's email or phone number.
+ * The lead's own email/phone are never reported (a customer can have several inquiries).
+ */
+export async function otherContactsIn(db: Db, businessId: string, lead: { id: string; email: string; phone: string }, text: string): Promise<string[]> {
+  const emails = [...new Set((text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) ?? []).map((e) => e.toLowerCase()))].slice(0, 20);
+  const phones = [...new Set((text.match(/\+?\d[\d\s().-]{5,}\d/g) ?? []).map((p) => p.replace(/\D/g, "")).filter((d) => d.length >= 7).map((d) => d.slice(-10)))].slice(0, 20);
+  if (!emails.length && !phones.length) return [];
   const rows = await db.query<{ email: string; phone: string }>(
-    `select email, phone from leads where business_id = $1 and id <> $2 order by created_at desc limit 500`,
-    [businessId, leadId],
+    `select email, phone from leads
+      where business_id = $1 and id::text <> $2
+        and (lower(email) = any($3::text[])
+             or (length(regexp_replace(phone, '\\D', '', 'g')) >= 7 and right(regexp_replace(phone, '\\D', '', 'g'), 10) = any($4::text[])))
+      limit 50`,
+    [businessId, lead.id, emails, phones],
   );
-  return rows.flatMap((r) => [r.email, r.phone]).filter((x) => x && x.length > 5);
+  const ownEmail = lead.email.trim().toLowerCase();
+  const ownPhone = lead.phone.replace(/\D/g, "").slice(-10);
+  const out = new Set<string>();
+  for (const r of rows) {
+    if (r.email && r.email.toLowerCase() !== ownEmail && emails.includes(r.email.toLowerCase())) out.add(r.email);
+    const d = (r.phone ?? "").replace(/\D/g, "");
+    if (d.length >= 7 && d.slice(-10) !== ownPhone && phones.includes(d.slice(-10))) out.add(r.phone);
+  }
+  return [...out];
 }

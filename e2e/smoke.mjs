@@ -140,11 +140,15 @@ await step("signup → onboarding → empty real workspace", async () => {
   await p.getByLabel("Password").fill("correct-horse-battery");
   await p.getByRole("button", { name: "Create account" }).click();
   await p.waitForURL("**/onboarding");
+  await p.waitForTimeout(900);
+  await p.screenshot({ path: "e2e/screenshots/20-onboarding.png", fullPage: true });
   await p.getByLabel("Business name").fill("Smoke Test Roofing");
   await p.getByLabel("Services (one per line)").fill("Roof repair\nGutter cleaning");
   await p.getByRole("button", { name: "Create my workspace" }).click();
   await p.waitForURL("**/app");
   await p.getByText("No leads yet").waitFor();
+  await p.waitForTimeout(900);
+  await p.screenshot({ path: "e2e/screenshots/21-new-workspace.png" });
   if (await p.getByText("Demo workspace.").count()) throw new Error("real workspace shows demo banner");
   await ctx.close();
 });

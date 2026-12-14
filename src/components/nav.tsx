@@ -116,7 +116,7 @@ function AgentCard({ state, queued, nextRun, approvals }: { state: "running" | "
     <Link href="/app/activity" className={cn("mb-2 block rounded-xl border bg-gradient-to-br to-transparent p-3", tone)}>
       <div className="flex items-center gap-2 text-[12px] font-medium">
         <span className="live-dot size-1.5 rounded-full bg-current" />
-        {state === "running" ? "Agent working" : state === "paused" ? "Agent paused" : "Emergency stop"}
+        {state === "running" ? (queued > 0 ? "Agent working" : "Agent ready") : state === "paused" ? "Agent paused" : "Emergency stop"}
       </div>
       <p className="mt-1 text-[11px] leading-snug text-muted">
         {queued} task{queued === 1 ? "" : "s"} queued · {next}

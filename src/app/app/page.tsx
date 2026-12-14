@@ -31,6 +31,43 @@ function Kpi({ label, value, sub, icon: Icon, tone, href }: { label: string; val
   return href ? <Link href={href}>{body}</Link> : body;
 }
 
+function GettingStarted({ slug, hasPricing }: { slug: string; hasPricing: boolean }) {
+  const emailLive = process.env.EMAIL_MODE === "live" && Boolean(process.env.RESEND_API_KEY);
+  const steps: { done: boolean; title: string; text: string; href: string; cta: string; external?: boolean }[] = [
+    { done: true, title: "Create your workspace", text: "Your business profile is what the agent is allowed to say.", href: "/app/settings", cta: "Review" },
+    { done: hasPricing, title: "Add the prices you're happy to quote", text: "Optional. Without them the agent never mentions prices.", href: "/app/settings", cta: "Add pricing" },
+    { done: false, title: "Send yourself a test inquiry", text: "Open your public form, submit a request, and watch the agent draft a reply.", href: `/f/${slug}`, cta: "Open form", external: true },
+    { done: false, title: "Put the form on your website", text: "Copy the link or the embed code into your site, Google profile or ads.", href: "/app/settings?tab=integrations", cta: "Get code" },
+    { done: emailLive, title: "Connect email sending", text: "Until then every message is recorded as simulated, never sent.", href: "/app/settings?tab=integrations", cta: "Status" },
+  ];
+  const done = steps.filter((x) => x.done).length;
+  return (
+    <Card className="hairline-top mb-4 overflow-hidden">
+      <div className="flex items-center justify-between gap-4 px-4 pt-4">
+        <div>
+          <p className="text-[14px] font-medium">Get LeadRescue working for you</p>
+          <p className="mt-0.5 text-[12px] text-muted">{done} of {steps.length} done · about 10 minutes</p>
+        </div>
+        <div className="h-1.5 w-32 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-accent to-[#ffb38a]" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
+      </div>
+      <ol className="mt-3 divide-y divide-line/70 border-t border-line/70">
+        {steps.map((st, i) => (
+          <li key={st.title} className="flex items-center gap-3 px-4 py-3">
+            <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium", st.done ? "border-ok/30 bg-ok/10 text-ok" : "border-line text-muted")}>{st.done ? "✓" : i + 1}</span>
+            <div className="min-w-0 flex-1">
+              <p className={cn("text-[13px]", st.done ? "text-muted line-through decoration-faint" : "text-fg")}>{st.title}</p>
+              <p className="text-[12px] text-faint">{st.text}</p>
+            </div>
+            {!st.done && (st.external
+              ? <a href={st.href} target="_blank" rel="noreferrer" className="text-[12px] text-muted hover:text-fg">{st.cta} ↗</a>
+              : <Link href={st.href} className="text-[12px] text-muted hover:text-fg">{st.cta} →</Link>)}
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
 function Delta({ now, prev, suffix = "vs last week" }: { now: number; prev: number; suffix?: string }) {
   const d = now - prev;
   if (!prev && !now) return <span className="text-faint">No activity yet</span>;
@@ -99,6 +136,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <ButtonLink href="/app/leads/new" variant="primary">Add lead</ButtonLink>
         </div>
       </div>
+
+      {!business.is_demo && m.totalLeads === 0 && <GettingStarted slug={business.slug} hasPricing={Boolean(business.pricing_notes?.trim())} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
         <Kpi label="Total leads" value={m.totalLeads} sub={<Delta now={m.newThisWeek} prev={m.newPrevWeek} />} icon={Users} tone="border-info/25 bg-info/10 text-info" href="/app/leads" />

@@ -180,6 +180,19 @@ describe("AI agent workflow scenarios (simulated AI, no real email)", () => {
     expect(last.meta.slotTimes?.every((t) => new Date(t).getTime() > Date.now())).toBe(true);
   });
 
+  it("6d. a hold whose time has passed cannot be confirmed (no false 'confirmed' email)", async () => {
+    const l = await newLead("Can I book a visit for a running toilet? Mornings please.", "Eli Past (TEST)");
+    const appt = (await asService((db) => db.query<{ id: string }>(
+      `insert into appointments(business_id, lead_id, starts_at, ends_at, status, title, created_by) values ($1,$2, now() - interval '3 hours', now() - interval '1 hour', 'held', 'Past hold', 'agent') returning id`,
+      [bizId, l.id],
+    )))[0];
+    const before = (await outbound(l.id)).length;
+    await expect(confirmAppointment(appt.id, userId)).rejects.toThrow(/already passed/);
+    const after = await asService((db) => db.query<{ status: string }>(`select status from appointments where id = $1`, [appt.id]));
+    expect(after[0].status).toBe("held");
+    expect((await outbound(l.id)).length).toBe(before);
+  });
+
   it("7. opt-out: all automation stops, pending drafts rejected, no further messages", async () => {
     const l = await newLead("Need a quote for drain cleaning in Toronto, 1 Main St.", "Chris Fox (TEST)");
     await approveMessage((await outbound(l.id))[0].id, userId);

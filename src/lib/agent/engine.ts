@@ -610,8 +610,12 @@ export async function rejectMessage(messageId: string, userId: string) {
 
 export async function confirmAppointment(appointmentId: string, userId: string) {
   const appt = await asService(async (db) => {
-    const a = (await db.query<{ id: string; lead_id: string | null; business_id: string; starts_at: Date }>(`update appointments set status = 'confirmed' where id = $1 and status = 'held' returning *`, [appointmentId]))[0];
-    if (!a) throw new Error("Appointment is not in a held state");
+    const a = (await db.query<{ id: string; lead_id: string | null; business_id: string; starts_at: Date }>(`update appointments set status = 'confirmed' where id = $1 and status = 'held' and starts_at > now() returning *`, [appointmentId]))[0];
+    if (!a) {
+      const cur = (await db.query<{ status: string; starts_at: Date }>(`select status, starts_at from appointments where id = $1`, [appointmentId]))[0];
+      if (cur?.status === "held") throw new Error("This time has already passed. Cancel the hold and offer the customer new times.");
+      throw new Error("Appointment is not in a held state");
+    }
     if (a.lead_id) {
       await db.query(`update leads set status = 'appointment_booked', next_action = 'Complete job & mark won', next_action_at = $2, updated_at = now() where id = $1`, [a.lead_id, a.starts_at]);
       await cancelJobs(db, a.lead_id, ["send_followup"]);

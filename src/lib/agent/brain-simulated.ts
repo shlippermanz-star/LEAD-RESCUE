@@ -20,6 +20,12 @@ const SERVICE_KEYWORDS: [RegExp, string][] = [
 ];
 
 const EMERGENCY = /\b(emergency|burst|flood(ing|ed)?|gas smell|smell(s|ing)? (of )?gas|no heat|(furnace|heat(er|ing)?|boiler)( has)? (stopped|died|quit|isn'?t working|not working|won'?t (turn on|start|light))|freezing|no (hot )?water|sewage|leak(ing)? (from|through) (the )?ceiling|carbon monoxide|co alarm|sparking|burning smell|water everywhere|urgent(ly)?|asap|right now|immediately)\b/i;
+/** Phrases that NEGATE urgency ("not urgent", "no rush", "don't need it right now") — removed before the emergency check. */
+const NEGATED_URGENCY = /\b(not|isn'?t|is not|no|nothing|non)[- ](an? )?(urgent|emergency|rush(ed)?|hurry)\b|\b(not|don'?t need (it|this|anything|someone)|no need)( to be)?( done)? (right now|immediately|asap|today)\b|\bno rush\b/gi;
+
+export function isEmergency(text: string): boolean {
+  return EMERGENCY.test(text.replace(NEGATED_URGENCY, " "));
+}
 const HIGH = /\b(today|tonight|tomorrow|this week|soon|quickly)\b/i;
 const PRICING = /\b(how much|price|pricing|cost|rate|charge|quote|estimate|ballpark)\b/i;
 const BOOKING = /\b(book|appointment|schedule|come (out|by|over)|available|availability|when can|works for me|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon)\b/i;
@@ -66,7 +72,7 @@ export function simulatedAnalyze(ctx: BrainContext, latest: string, offeredSlots
   const all = `${ctx.lead.inquiry}\n${latest}`;
   const inj = detectInjection(latest);
   const optOut = isOptOut(latest);
-  const emergency = EMERGENCY.test(latest);
+  const emergency = isEmergency(latest);
   const service = matchService(all, ctx);
   const pricing = PRICING.test(latest);
   const slot = chosenSlot(latest, offeredSlots?.length ?? 0);

@@ -1,6 +1,6 @@
 # Progress note (read this first when resuming)
 
-_Last updated: 2026-12-14 ~00:15 Toronto._
+_Last updated: 2026-12-14 ~00:50 Toronto. Latest: in-app Help page; simulator no longer treats "not urgent" / "no rush" as an emergency._
 
 Added since the first note: team invitations, CSV export, website embed code, getting-started
 checklist, private calendar feed (.ics), mobile lead cards, exactly-once email sending, double-booking lock, Claude refusal fallbacks, CI.
@@ -17,7 +17,7 @@ checklist, private calendar feed (.ics), mobile lead cards, exactly-once email s
 
 ## Tests (last run)
 
-- `npm test`: **84/84 pass** on PGlite; also 84/84 against real Postgres 16
+- `npm test`: **100/100 pass** on PGlite; also 100/100 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
 - `npm run e2e` (app on port 3100): **29/29 browser checks pass**.
 - `npm run typecheck` and `next build` clean.

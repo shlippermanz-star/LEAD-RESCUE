@@ -52,3 +52,11 @@
    taking the same job; failures retry with backoff, then land in "failed" with a visible event.
 8. **Webhooks.** Stripe signatures verified; inbound email needs a shared secret and matching
    sender; both deduplicated.
+9. **Email compliance (CASL).** `deliverMessage` appends a sender footer (name, mailing address,
+   contact) and a signed unsubscribe link, plus `List-Unsubscribe` one-click headers. `/u/<token>`
+   only asks for confirmation on GET (link scanners) and unsubscribes on POST. `optOutLead` is the
+   single opt-out path for replies, links and staff.
+10. **Rate limits.** Postgres-backed fixed windows keyed by client IP (`requestIp`). Vercel overwrites
+    `X-Forwarded-For`, so it can't be spoofed there; on other hosts the reverse proxy must do the same.
+11. **Timing.** Follow-ups are moved into business hours (`nextBusinessMoment`); offered or held
+    times that have already passed are never held or confirmed.

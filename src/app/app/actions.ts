@@ -154,6 +154,56 @@ export async function updateLeadStatusAction(_: ActionState, form: FormData): Pr
   });
 }
 
+const leadDetailsSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(120),
+  email: z.string().trim().email("Valid email required").max(200),
+  phone: z.string().trim().max(40).optional().default(""),
+  service: z.string().trim().max(120).optional().default(""),
+});
+
+/** Fix a typo in a lead's contact details. Any team member can do this; every change is audited. */
+export async function updateLeadDetailsAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user } = await requireWorkspace();
+    const id = uuid.parse(form.get("leadId"));
+    const d = leadDetailsSchema.parse(Object.fromEntries(form));
+    await asUser(user.id, async (db) => {
+      const before = (await db.query<{ business_id: string; name: string; email: string; phone: string; service: string }>(
+        `select business_id, name, email, phone, service_requested as service from leads where id = $1`, [id]))[0];
+      if (!before) throw new Error("Not found");
+      const changed = (["name", "email", "phone", "service"] as const).filter((k) => (before[k] ?? "") !== d[k]);
+      if (!changed.length) return;
+      await db.query(`update leads set name = $2, email = $3, phone = $4, service_requested = $5, updated_at = now() where id = $1`, [id, d.name, d.email, d.phone, d.service]);
+      await audit(db, { business_id: before.business_id, actor_id: user.id, actor_type: "user", action: "lead.details_updated", entity_type: "lead", entity_id: id,
+        meta: { changed, from: Object.fromEntries(changed.map((k) => [k, before[k]])) } });
+    });
+    return "Details saved.";
+  });
+}
+
+/** Private team note: never sent to the customer and never shown to the AI. */
+export async function addLeadNoteAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user } = await requireWorkspace();
+    const id = uuid.parse(form.get("leadId"));
+    const body = z.string().trim().min(1, "Write a note first").max(2000, "Notes can be up to 2,000 characters").parse(form.get("body") ?? "");
+    if (!(await rateLimit(`note:${user.id}`, 120, 3600))) throw new Error("Too many notes in a short time. Try again soon.");
+    const businessId = await owns(user.id, "leads", id);
+    await asUser(user.id, (db) => db.query(`insert into lead_notes (business_id, lead_id, author_id, body) values ($1, $2, $3, $4)`, [businessId, id, user.id, body]));
+    return "Note added.";
+  });
+}
+
+export async function deleteLeadNoteAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user } = await requireWorkspace();
+    const id = uuid.parse(form.get("noteId"));
+    const r = await asUser(user.id, (db) => db.query(`delete from lead_notes where id = $1 returning id`, [id]));
+    if (!r[0]) throw new Error("You can only delete your own notes (owners and admins can delete any).");
+    return "Note deleted.";
+  });
+}
+
 export async function resolveHumanAction(_: ActionState, form: FormData): Promise<ActionState> {
   return guard(async () => {
     const { user } = await requireWorkspace();

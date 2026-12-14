@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CalendarClock, FlaskConical, Mail, Phone, ShieldAlert, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarClock, FlaskConical, Lock, Mail, Pencil, Phone, ShieldAlert, Trash2 } from "lucide-react";
 import { requireWorkspace } from "@/lib/auth";
 import { roleIn } from "@/lib/team/invitations";
-import { asUser } from "@/lib/db/client";
-import type { AgentEvent, Appointment, Lead, Message } from "@/lib/types";
+import { asService, asUser } from "@/lib/db/client";
+import type { AgentEvent, Appointment, Lead, LeadNote, Message } from "@/lib/types";
 import { LEAD_STATUSES, STATUS_LABEL } from "@/lib/types";
 import { Avatar, Badge, Card, CardHeader, Input, MessageStatusBadge, PriorityMeter, Select, StatusBadge, Textarea, UrgencyBadge, Button } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/action-form";
 import { ApprovalCard } from "@/components/approval-card";
 import { EventIcon } from "@/components/event-icon";
-import { confirmAppointmentAction, deleteLeadAction, demoReplyAction, resolveHumanAction, sendManualMessageAction, updateAppointmentAction, updateLeadStatusAction } from "../../actions";
+import { addLeadNoteAction, confirmAppointmentAction, deleteLeadAction, deleteLeadNoteAction, updateLeadDetailsAction, demoReplyAction, resolveHumanAction, sendManualMessageAction, updateAppointmentAction, updateLeadStatusAction } from "../../actions";
 import { DEMO_REPLIES } from "@/lib/demo/seed";
 import { dateTime, money, sourceLabel, timeAgo } from "@/lib/format";
 
@@ -35,10 +35,17 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
       messages: await db.query<Message>(`select * from messages where lead_id = $1 order by created_at asc`, [id]),
       events: await db.query<AgentEvent>(`select * from agent_events where lead_id = $1 order by created_at desc limit 40`, [id]),
       appts: await db.query<Appointment>(`select * from appointments where lead_id = $1 order by starts_at desc`, [id]),
+      notes: await db.query<LeadNote>(`select * from lead_notes where lead_id = $1 order by created_at desc limit 100`, [id]),
     };
   });
   if (!data) notFound();
-  const { lead, messages, events, appts } = data;
+  const { lead, messages, events, appts, notes } = data;
+  // Author names: emails live in auth.users (service role only). Restricted to members of this business.
+  const authorIds = [...new Set(notes.map((n) => n.author_id).filter((a): a is string => Boolean(a) && a !== user.id))];
+  const authors = new Map(authorIds.length
+    ? (await asService((db) => db.query<{ id: string; email: string }>(
+        `select u.id, u.email from auth.users u join memberships m on m.user_id = u.id and m.business_id = $1 where u.id = any($2::uuid[])`, [business.id, authorIds]))).map((r) => [r.id, r.email])
+    : []);
   const tz = business.timezone;
 
   return (
@@ -115,6 +122,33 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             )}
           </Card>
 
+          <Card>
+            <CardHeader title={<span className="flex items-center gap-1.5"><Lock className="size-3.5 text-faint" aria-hidden /> Team notes</span>} description="Private to your team. Never sent to the customer or shown to the AI." />
+            <ActionForm action={addLeadNoteAction} resetOnSuccess className="space-y-2 border-b border-line p-4">
+              <input type="hidden" name="leadId" value={lead.id} />
+              <Textarea name="body" rows={2} maxLength={2000} placeholder="e.g. Gate code 4412, dog in the yard, prefers mornings" aria-label="New team note" required />
+              <Submit size="sm" pendingText="Saving…">Add note</Submit>
+            </ActionForm>
+            {notes.length === 0 ? (
+              <p className="px-4 py-3 text-[12px] text-muted">No notes yet.</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {notes.map((n) => (
+                  <li key={n.id} className="px-4 py-3">
+                    <div className="mb-1 flex items-center gap-2 text-[11px] text-faint">
+                      <span className="font-medium text-muted">{n.author_id === user.id ? "You" : (n.author_id && authors.get(n.author_id)) || "Former teammate"}</span>
+                      <span>{dateTime(n.created_at, tz)}</span>
+                      {(n.author_id === user.id || isAdmin) && (
+                        <ActionForm action={deleteLeadNoteAction} showMessage={false} className="ml-auto"><input type="hidden" name="noteId" value={n.id} /><Submit size="sm" variant="ghost" aria-label={`Delete note from ${dateTime(n.created_at, tz)}`}>Delete</Submit></ActionForm>
+                      )}
+                    </div>
+                    <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-fg/90">{n.body}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
           {business.is_demo && !lead.opted_out && (
             <Card className="border-violet/25">
               <CardHeader title={<span className="flex items-center gap-1.5 text-violet"><FlaskConical className="size-3.5" /> Simulate a customer reply</span>} description="Demo only: pretend the customer answered and watch the agent react." />
@@ -148,6 +182,17 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
               <div className="flex justify-between gap-2"><dt className="text-muted">First response</dt><dd>{lead.first_response_at ? timeAgo(lead.first_response_at) : "—"}</dd></div>
               {lead.lost_reason && <div className="flex justify-between gap-2"><dt className="text-muted">Lost reason</dt><dd className="text-right">{lead.lost_reason}</dd></div>}
             </dl>
+            <details className="group border-t border-line">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 px-4 py-2.5 text-[12px] text-muted hover:text-fg"><Pencil className="size-3" aria-hidden /> Edit contact details</summary>
+              <ActionForm action={updateLeadDetailsAction} className="space-y-2 px-4 pb-4">
+                <input type="hidden" name="leadId" value={lead.id} />
+                <Input name="name" defaultValue={lead.name} maxLength={120} aria-label="Customer name" required />
+                <Input name="email" type="email" defaultValue={lead.email} maxLength={200} aria-label="Customer email" required />
+                <Input name="phone" defaultValue={lead.phone} maxLength={40} aria-label="Customer phone" placeholder="Phone (optional)" />
+                <Input name="service" defaultValue={lead.service_requested} maxLength={120} aria-label="Service requested" placeholder="Service requested" />
+                <Submit size="sm" className="w-full">Save details</Submit>
+              </ActionForm>
+            </details>
             <div className="border-t border-line px-4 py-3">
               <p className="text-[11px] uppercase tracking-wide text-faint">Next action</p>
               <p className="mt-1 text-[13px]">{lead.opted_out ? "None — customer opted out" : lead.next_action || "None scheduled"}</p>

@@ -149,6 +149,22 @@ await step("cancel confirmed appointment → lead back to qualified", async () =
   await page.getByText("Qualified").first().waitFor();
   await page.getByText(/Appointment cancelled — offer new times/).first().waitFor();
 });
+await step("team note: add a private note, then delete it", async () => {
+  const note = `Gate code ${Date.now() % 10000}`;
+  await page.getByLabel("New team note").fill(note);
+  await page.getByRole("button", { name: "Add note" }).click();
+  await page.getByText(note).waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: /^Delete note from/ }).first().click();
+  await page.getByText(note).waitFor({ state: "detached", timeout: 10000 });
+});
+await step("edit contact details: fix the customer's phone number", async () => {
+  await page.getByText("Edit contact details").click();
+  await page.getByLabel("Customer phone").fill("(416) 555-0199");
+  await page.getByRole("button", { name: "Save details" }).click();
+  await page.getByText("Details saved.").waitFor({ timeout: 10000 });
+  await page.reload();
+  await page.getByText("(416) 555-0199").first().waitFor();
+});
 await step("demo: manipulation attempt is flagged", async () => {
   await page.goto(base + "/app/demo");
   await page.locator("form", { hasText: "Manipulation attempt" }).getByRole("button").click();

@@ -82,6 +82,16 @@ export interface AgentSettings {
   updated_at: Date;
 }
 
+/** Private team note on a lead. Never sent to customers or shown to the AI. */
+export interface LeadNote {
+  id: string;
+  business_id: string;
+  lead_id: string;
+  author_id: string | null;
+  body: string;
+  created_at: Date;
+}
+
 export interface Lead {
   id: string;
   business_id: string;

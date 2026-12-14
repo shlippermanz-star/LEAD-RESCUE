@@ -11,15 +11,17 @@ checklist, private calendar feed (.ics), mobile lead cards, exactly-once email s
   (list/search/filter/sort/detail/pipeline), autonomous agent with approval-first, job queue,
   email layer, appointment holds + confirmation, analytics, activity center with pause/resume and
   emergency stop, demo sandbox, pricing + Stripe checkout, public inquiry form, settings.
+- Lead page: private team notes (RLS: members add as themselves; authors or admins delete; never
+  read by the AI) and an audited "Edit contact details" form. Migration 0007.
 - UI: premium dark design. Dashboard has greeting chips, KPI tiles, agent briefing, pipeline funnel,
   live activity feed, 7/30/90-day range toggle. Topbar has ⌘K command palette, agent status pill,
   notifications and account menu. Pages auto-refresh every 20 s while visible.
 
 ## Tests (last run)
 
-- `npm test`: **146/146 pass** on PGlite; also 146/146 against real Postgres 16
+- `npm test`: **151/151 pass** on PGlite; also 151/151 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
-- `npm run e2e` (app on port 3100): **32/32 browser checks pass**.
+- `npm run e2e` (app on port 3100): **34/34 browser checks pass**.
 - `npm run typecheck` and `next build` clean.
 
 ## Not verified against live services (no credentials during build)

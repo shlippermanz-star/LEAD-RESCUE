@@ -127,3 +127,25 @@ export function isWithinHours(d: Date, hours: Hours, timeZone: string): boolean 
   const [ch, cm] = h.close.split(":").map(Number);
   return mins >= oh * 60 + om && mins < ch * 60 + cm;
 }
+
+const ALL_DAY_KEYS: DayKey[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/**
+ * The first moment at or after `d` that falls inside business hours (business-local time).
+ * Used so automatic follow-ups never land at 3 AM. Returns `d` unchanged if it is already
+ * inside hours, or if the business has no open days configured.
+ */
+export function nextBusinessMoment(d: Date, hours: Hours, timeZone: string): Date {
+  if (isWithinHours(d, hours, timeZone)) return d;
+  const p = zonedParts(d, timeZone);
+  for (let offset = 0; offset <= 7; offset++) {
+    const base = new Date(Date.UTC(p.year, p.month - 1, p.day + offset, 12));
+    const h = hours[ALL_DAY_KEYS[base.getUTCDay()]];
+    if (!h) continue;
+    const [oh, om] = h.open.split(":").map(Number);
+    if (!Number.isFinite(oh) || !Number.isFinite(om)) continue;
+    const open = zonedTimeToUtc(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate(), oh, om, timeZone);
+    if (open.getTime() > d.getTime()) return open;
+  }
+  return d;
+}

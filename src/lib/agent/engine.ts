@@ -9,7 +9,7 @@ import { createSimulatedBrain } from "./brain-simulated";
 import type { Analysis, BrainContext, DraftPurpose } from "./brain-types";
 import { validateDraft } from "./guardrails";
 import { detectInjection } from "./injection";
-import { availableSlots, formatSlot, pickSuggestions } from "./scheduling";
+import { availableSlots, formatSlot, nextBusinessMoment, pickSuggestions } from "./scheduling";
 
 /* ------------------------------------------------------------------ */
 /* Lead intake                                                         */
@@ -535,7 +535,8 @@ export async function deliverMessage(messageId: string): Promise<Message> {
     const followups = fresh.followup_count + (isFollowup ? 1 : 0);
     const delays = (settings.followup_delays_hours?.length ? settings.followup_delays_hours : [24, 72, 168]).map(Number);
     const delayH = delays[Math.min(followups, delays.length - 1)];
-    const nextAt = expectsReply && settings.max_followups > 0 ? new Date(Date.now() + delayH * 3_600_000) : null;
+    // Follow-ups go out during business hours (business-local time), never in the middle of the night.
+    const nextAt = expectsReply && settings.max_followups > 0 ? nextBusinessMoment(new Date(Date.now() + delayH * 3_600_000), business.hours, business.timezone) : null;
     await db.query(
       `update leads set status = $2, followup_count = $3, last_outbound_at = now(),
          first_response_at = coalesce(first_response_at, now()),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableSlots, isWithinHours, pickSuggestions, zonedParts, zonedTimeToUtc } from "@/lib/agent/scheduling";
+import { availableSlots, isWithinHours, nextBusinessMoment, pickSuggestions, zonedParts, zonedTimeToUtc } from "@/lib/agent/scheduling";
 import { DEFAULT_HOURS } from "@/lib/data/business";
 
 const tz = "America/Toronto";
@@ -27,6 +27,17 @@ describe("scheduling", () => {
     const busy = [{ starts_at: new Date("2026-12-14T13:00:00Z"), ends_at: new Date("2026-12-14T15:00:00Z") }];
     const slots = availableSlots({ hours: DEFAULT_HOURS, prefs: { ...prefs, leadTimeHours: 1 }, timeZone: tz, busy, now });
     expect(slots[0].start.toISOString()).toBe("2026-12-14T15:00:00.000Z");
+  });
+  it("moves an out-of-hours time to the next opening (follow-ups never at 3 AM)", () => {
+    const at = (iso: string) => nextBusinessMoment(new Date(iso), DEFAULT_HOURS, tz).toISOString();
+    expect(at("2026-12-15T15:00:00Z")).toBe("2026-12-15T15:00:00.000Z"); // Tue 10am: unchanged
+    expect(at("2026-12-15T08:00:00Z")).toBe("2026-12-15T13:00:00.000Z"); // Tue 3am -> Tue 8am
+    expect(at("2026-12-15T23:30:00Z")).toBe("2026-12-16T13:00:00.000Z"); // Tue 6:30pm -> Wed 8am
+    const sun = nextBusinessMoment(new Date("2026-12-20T15:00:00Z"), DEFAULT_HOURS, tz); // Sunday (closed)
+    expect(isWithinHours(sun, DEFAULT_HOURS, tz)).toBe(true);
+    expect(zonedParts(sun, tz).weekday).not.toBe("sun");
+    const none = new Date("2026-12-15T08:00:00Z");
+    expect(nextBusinessMoment(none, {}, tz)).toEqual(none); // no hours configured: unchanged
   });
   it("spreads suggestions across days", () => {
     const now = new Date("2026-12-14T12:00:00Z");

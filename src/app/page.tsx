@@ -4,6 +4,8 @@ import { MarketingFooter, MarketingNav } from "@/components/marketing";
 import { Button, ButtonLink } from "@/components/ui";
 import { startDemoAction } from "./auth-actions";
 import { PLANS } from "@/lib/billing/plans";
+import { Suspense } from "react";
+import { DemoNotice } from "@/components/demo-notice";
 
 function MockConversation() {
   return (
@@ -47,6 +49,7 @@ export default function Home() {
   return (
     <div className="min-h-dvh">
       <MarketingNav />
+      <Suspense fallback={null}><DemoNotice /></Suspense>
       <section className="grid-bg relative overflow-hidden border-b border-line">
         <div aria-hidden className="pointer-events-none absolute -top-40 right-[-10%] h-[520px] w-[720px] rounded-full bg-accent/[0.09] blur-[120px]" />
         <div aria-hidden className="pointer-events-none absolute bottom-[-30%] left-[-10%] h-[420px] w-[620px] rounded-full bg-info/[0.06] blur-[120px]" />

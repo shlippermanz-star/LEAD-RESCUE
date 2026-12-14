@@ -99,6 +99,10 @@ export async function requireWorkspace(): Promise<Workspace> {
     const settings = (await db.query<AgentSettings>(`select * from agent_settings where business_id = $1`, [business.id]))[0];
     return { business, settings };
   });
-  if (!ws) redirect("/onboarding");
+  if (!ws) {
+    // Demo sandboxes are deleted after 24h; their cookie may outlive them.
+    if (user.demo) redirect("/auth/demo-expired"); // route handler clears the cookie
+    redirect("/onboarding");
+  }
   return { user, ...ws };
 }

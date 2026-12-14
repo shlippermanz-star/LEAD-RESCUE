@@ -15,6 +15,7 @@ export default async function Onboarding() {
   const user = await requireUser();
   const has = await asService((db) => db.query(`select 1 from memberships where user_id = $1`, [user.id]));
   if (has.length) redirect("/app");
+  if (user.demo) redirect("/auth/demo-expired");
   return (
     <AuthShell title="Tell us about your business" subtitle="The agent only ever says what you put here, so be accurate. You can change everything later.">
       <ActionForm action={onboardingAction} className="space-y-4">

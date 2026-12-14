@@ -40,6 +40,7 @@ const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export async function onboardingAction(_: ActionState, form: FormData): Promise<ActionState> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (user.demo) redirect("/auth/demo-expired");
   const f = Object.fromEntries(form);
   const parsed = z
     .object({

@@ -31,11 +31,12 @@ function Kpi({ label, value, sub, icon: Icon, tone, href }: { label: string; val
   return href ? <Link href={href}>{body}</Link> : body;
 }
 
-function GettingStarted({ slug, hasPricing }: { slug: string; hasPricing: boolean }) {
+function GettingStarted({ slug, hasPricing, hasAddress }: { slug: string; hasPricing: boolean; hasAddress: boolean }) {
   const emailLive = process.env.EMAIL_MODE === "live" && Boolean(process.env.RESEND_API_KEY);
   const steps: { done: boolean; title: string; text: string; href: string; cta: string; external?: boolean }[] = [
     { done: true, title: "Create your workspace", text: "Your business profile is what the agent is allowed to say.", href: "/app/settings", cta: "Review" },
     { done: hasPricing, title: "Add the prices you're happy to quote", text: "Optional. Without them the agent never mentions prices.", href: "/app/settings", cta: "Add pricing" },
+    { done: hasAddress, title: "Add your mailing address", text: "Canada's anti-spam law requires it in every email footer. A P.O. box is fine.", href: "/app/settings", cta: "Add address" },
     { done: false, title: "Send yourself a test inquiry", text: "Open your public form, submit a request, and watch the agent draft a reply.", href: `/f/${slug}`, cta: "Open form", external: true },
     { done: false, title: "Put the form on your website", text: "Copy the link or the embed code into your site, Google profile or ads.", href: "/app/settings?tab=integrations", cta: "Get code" },
     { done: emailLive, title: "Connect email sending", text: "Until then every message is recorded as simulated, never sent.", href: "/app/settings?tab=integrations", cta: "Status" },
@@ -137,7 +138,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         </div>
       </div>
 
-      {!business.is_demo && m.totalLeads === 0 && <GettingStarted slug={business.slug} hasPricing={Boolean(business.pricing_notes?.trim())} />}
+      {!business.is_demo && m.totalLeads === 0 && <GettingStarted slug={business.slug} hasPricing={Boolean(business.pricing_notes?.trim())} hasAddress={Boolean(business.mailing_address?.trim())} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
         <Kpi label="Total leads" value={m.totalLeads} sub={<Delta now={m.newThisWeek} prev={m.newPrevWeek} />} icon={Users} tone="border-info/25 bg-info/10 text-info" href="/app/leads" />

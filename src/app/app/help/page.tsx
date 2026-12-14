@@ -11,7 +11,7 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   { q: "How does booking work?", a: "The agent offers real open times from your business hours and calendar. When a customer picks one, the slot is held (shown dashed on the Calendar) and you get a notification. It only becomes a booking when you press Confirm." },
   { q: "How do I pause everything?", a: <>Use <b>Pause</b> on the <Link href="/app/activity" className="underline">Agent activity</Link> page to stop new work, or <b>Emergency stop</b> to block every outgoing message immediately. Both can be undone.</> },
   { q: "How do I get leads in?", a: <>Share your public form link, paste the embed code into your website, or send your existing form to the API. All three are in <Link href="/app/settings?tab=integrations" className="underline">Settings → Integrations</Link>. You can also add leads by hand.</> },
-  { q: "Can my team use it?", a: <>Yes. Invite teammates from <Link href="/app/settings?tab=team" className="underline">Settings → Team</Link>. Each invite link works once, for 7 days, and only for the email you entered.</> },
+  { q: "Can my team use it?", a: <>Yes. Invite teammates from <Link href="/app/settings?tab=team" className="underline">Settings → Team</Link>. Each invite link works once, for 7 days, and only for the email you entered. Members can work leads, approve messages and book appointments, and anyone can hit Emergency stop. Only the owner or an admin can change settings, switch on auto-send, delete leads, lift an emergency stop or manage the team.</> },
 ];
 
 export default function Help() {

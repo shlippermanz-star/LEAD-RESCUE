@@ -4,6 +4,7 @@ import { CheckCircle2, CircleDashed } from "lucide-react";
 import { CopyField } from "@/components/copy-field";
 import { AgentPreview } from "@/components/agent-preview";
 import { requireWorkspace } from "@/lib/auth";
+import { roleIn } from "@/lib/team/invitations";
 import { asService, asUser } from "@/lib/db/client";
 import { Badge, Card, CardHeader, Field, Input, PageHeader, Select, Textarea, cn } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/action-form";
@@ -31,6 +32,8 @@ function Status({ ok, label, detail }: { ok: boolean; label: string; detail: Rea
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { user, business: b, settings: s } = await requireWorkspace();
+  const role = await roleIn(user.id, b.id);
+  const isAdmin = role === "owner" || role === "admin";
   const requested = (await searchParams).tab;
   const tab = TABS.some(([k]) => k === requested) ? requested! : "business";
   const h = await headers();
@@ -44,6 +47,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Settings" description="Everything the agent knows about your business comes from here." />
+      {!isAdmin && (
+        <p role="status" className="mb-4 rounded-lg border border-line bg-raised px-3 py-2 text-[12px] text-muted">
+          You can view settings. Only the owner or an admin can change them, switch on auto-send or manage the team.
+        </p>
+      )}
       <div className="mb-5 flex gap-1 border-b border-line">
         {TABS.map(([k, l]) => (
           <Link key={k} href={`/app/settings?tab=${k}`} className={cn("-mb-px border-b-2 px-3 py-2 text-[13px]", tab === k ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg")}>{l}</Link>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CalendarClock, FlaskConical, Mail, Phone, ShieldAlert, Trash2 } from "lucide-react";
 import { requireWorkspace } from "@/lib/auth";
+import { roleIn } from "@/lib/team/invitations";
 import { asUser } from "@/lib/db/client";
 import type { AgentEvent, Appointment, Lead, Message } from "@/lib/types";
 import { LEAD_STATUSES, STATUS_LABEL } from "@/lib/types";
@@ -24,6 +25,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { user, business, settings } = await requireWorkspace();
+  const role = await roleIn(user.id, business.id);
+  const isAdmin = role === "owner" || role === "admin";
   const data = await asUser(user.id, async (db) => {
     const lead = (await db.query<Lead>(`select * from leads where id = $1`, [id]))[0];
     if (!lead) return null;
@@ -207,10 +210,12 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             </ol>
           </Card>
 
-          <form action={deleteLeadAction}>
-            <input type="hidden" name="leadId" value={lead.id} />
-            <Button variant="ghost" size="sm" className="text-faint hover:text-bad"><Trash2 className="size-3.5" /> Delete lead and its data</Button>
-          </form>
+          {isAdmin && (
+            <form action={deleteLeadAction}>
+              <input type="hidden" name="leadId" value={lead.id} />
+              <Button variant="ghost" size="sm" className="text-faint hover:text-bad"><Trash2 className="size-3.5" /> Delete lead and its data</Button>
+            </form>
+          )}
         </div>
       </div>
     </>

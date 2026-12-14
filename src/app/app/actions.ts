@@ -13,7 +13,7 @@ import { DEMO_REPLIES, DEMO_SCENARIOS } from "@/lib/demo/seed";
 import { LEAD_STATUSES, type Hours } from "@/lib/types";
 import { rateLimit } from "@/lib/rate-limit";
 import { serviceInSentence } from "@/lib/format";
-import { createInvitation, removeMember, revokeInvitation } from "@/lib/team/invitations";
+import { createInvitation, removeMember, revokeInvitation, roleIn } from "@/lib/team/invitations";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 
@@ -44,6 +44,12 @@ async function guard(fn: () => Promise<string | void>): Promise<ActionState> {
     }
     return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
   }
+}
+
+/** Owners and admins manage settings, auto-send, integrations and lifting an emergency stop. */
+async function requireAdmin(userId: string, businessId: string, what: string) {
+  const role = await roleIn(userId, businessId);
+  if (role !== "owner" && role !== "admin") throw new Error(`Only the owner or an admin can ${what}.`);
 }
 
 /* ---------------- messages ---------------- */
@@ -158,7 +164,8 @@ export async function resolveHumanAction(_: ActionState, form: FormData): Promis
 }
 
 export async function deleteLeadAction(form: FormData) {
-  const { user } = await requireWorkspace();
+  const { user, business } = await requireWorkspace();
+  await requireAdmin(user.id, business.id, "delete leads");
   const id = uuid.parse(form.get("leadId"));
   await asUser(user.id, async (db) => {
     const r = await db.query<{ business_id: string }>(`delete from leads where id = $1 returning business_id`, [id]);
@@ -244,6 +251,8 @@ export async function setAgentStateAction(_: ActionState, form: FormData): Promi
   return guard(async () => {
     const { user, business } = await requireWorkspace();
     const op = z.enum(["pause", "resume", "stop", "unstop"]).parse(form.get("op"));
+    // Anyone on the team can pause or hit emergency stop; only the owner/admin can lift a stop.
+    if (op === "unstop") await requireAdmin(user.id, business.id, "lift an emergency stop");
     const sql = {
       pause: `update agent_settings set agent_paused = true, updated_at = now() where business_id = $1`,
       resume: `update agent_settings set agent_paused = false, updated_at = now() where business_id = $1`,
@@ -341,6 +350,7 @@ const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export async function saveBusinessAction(_: ActionState, form: FormData): Promise<ActionState> {
   return guard(async () => {
     const { user, business } = await requireWorkspace();
+    await requireAdmin(user.id, business.id, "change the business profile");
     const f = Object.fromEntries(form);
     const s = z
       .object({
@@ -396,6 +406,7 @@ export async function saveBusinessAction(_: ActionState, form: FormData): Promis
 export async function saveAgentAction(_: ActionState, form: FormData): Promise<ActionState> {
   return guard(async () => {
     const { user, business, settings } = await requireWorkspace();
+    await requireAdmin(user.id, business.id, "change agent settings");
     const f = Object.fromEntries(form);
     const s = z
       .object({
@@ -464,6 +475,7 @@ export async function removeTeammateAction(_: ActionState, form: FormData): Prom
 export async function regenerateCalendarFeedAction(): Promise<ActionState> {
   return guard(async () => {
     const { user, business } = await requireWorkspace();
+    await requireAdmin(user.id, business.id, "regenerate the calendar link");
     await asUser(user.id, async (db) => {
       await db.query(`update businesses set calendar_token = replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '') where id = $1`, [business.id]);
       await audit(db, { business_id: business.id, actor_id: user.id, actor_type: "user", action: "calendar.feed_regenerated", entity_type: "business", entity_id: business.id });

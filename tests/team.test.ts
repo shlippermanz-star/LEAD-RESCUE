@@ -29,6 +29,14 @@ describe("team invitations", () => {
     expect((await lookupInvitation(token))?.status).toBe("used");
     await expect(acceptInvitation({ id: dispatcher, email: "dispatch@test.invalid" }, token)).rejects.toThrow(/expired|revoked|already used/);
 
+    // A plain member can read the business but the database refuses profile changes (owner/admin only).
+    expect(await asUser(dispatcher, (db) => db.query(`select name from businesses where id = $1`, [bizId]))).toHaveLength(1);
+    const changed = await asUser(dispatcher, (db) => db.query(`update businesses set name = 'Hijacked' where id = $1 returning id`, [bizId]));
+    expect(changed).toHaveLength(0);
+    expect((await asService((db) => db.query<{ name: string }>(`select name from businesses where id = $1`, [bizId])))[0].name).not.toBe("Hijacked");
+    // ...while the owner still can.
+    expect(await asUser(owner, (db) => db.query(`update businesses set description = description where id = $1 returning id`, [bizId]))).toHaveLength(1);
+
     // A plain member cannot invite others or remove people.
     await expect(createInvitation(dispatcher, bizId, { email: "x@test.invalid", role: "admin" })).rejects.toThrow(/Only owners and admins/);
     await expect(removeMember(dispatcher, bizId, owner)).rejects.toThrow(/Only the owner/);

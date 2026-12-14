@@ -218,6 +218,9 @@ await step("signup → onboarding → invite teammate → teammate joins", async
   await q.getByRole("button", { name: "Accept invitation" }).click();
   await q.waitForURL("**/app");
   await q.getByText("Smoke Test Roofing").first().waitFor();
+  // Members get a read-only Settings notice (owner/admin-only changes are also enforced server-side).
+  await q.goto(base + "/app/settings");
+  await q.getByText("Only the owner or an admin can change them").waitFor();
   await ctx2.close();
   await ctx.close();
 });

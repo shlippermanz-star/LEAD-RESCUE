@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { OctagonX, Pause, Play, RefreshCw, ShieldCheck } from "lucide-react";
 import { requireWorkspace } from "@/lib/auth";
+import { roleIn } from "@/lib/team/invitations";
 import { asUser } from "@/lib/db/client";
 import type { AgentEvent, Job } from "@/lib/types";
 import { Badge, Card, CardHeader, PageHeader, cn } from "@/components/ui";
@@ -45,6 +46,8 @@ const JOB_LABEL: Record<string, string> = { process_new_lead: "Analyse new lead"
 
 export default async function Activity({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const { user, business, settings } = await requireWorkspace();
+  const role = await roleIn(user.id, business.id);
+  const isAdmin = role === "owner" || role === "admin";
   const sp = await searchParams;
   const status = FILTERS.some(([k]) => k === sp.status) ? sp.status ?? "" : "";
   const { events, jobs, stats, audit } = await asUser(user.id, async (db) => ({
@@ -94,7 +97,9 @@ export default async function Activity({ searchParams }: { searchParams: Promise
                 {state !== "stopped" ? (
                   <ActionForm action={setAgentStateAction} showMessage={false}><input type="hidden" name="op" value="stop" /><Submit size="sm" variant="danger"><OctagonX className="size-3.5" /> Emergency stop</Submit></ActionForm>
                 ) : (
-                  <ActionForm action={setAgentStateAction} showMessage={false}><input type="hidden" name="op" value="unstop" /><Submit size="sm">Lift emergency stop</Submit></ActionForm>
+                  isAdmin
+                    ? <ActionForm action={setAgentStateAction} showMessage={false}><input type="hidden" name="op" value="unstop" /><Submit size="sm">Lift emergency stop</Submit></ActionForm>
+                    : <span className="text-[12px] text-muted">Only the owner or an admin can lift the stop.</span>
                 )}
                 <ActionForm action={runAgentNowAction} className="contents"><Submit size="sm" variant="ghost" disabled={state !== "running"} pendingText="Running…"><RefreshCw className="size-3.5" /> Run now</Submit></ActionForm>
               </div>

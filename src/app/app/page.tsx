@@ -100,7 +100,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
         <Kpi label="Total leads" value={m.totalLeads} sub={<Delta now={m.newThisWeek} prev={m.newPrevWeek} />} icon={Users} tone="border-info/25 bg-info/10 text-info" href="/app/leads" />
         <Kpi label="First response" value={duration(m.avgResponseMinutes)} sub="Average, inquiry → first reply" icon={Gauge} tone="border-accent/25 bg-accent/10 text-accent" />
         <Kpi label="Booked" value={m.appointmentsBooked} sub="Confirmed or completed visits" icon={CalendarCheck} tone="border-violet/25 bg-violet/10 text-violet" href="/app/calendar" />

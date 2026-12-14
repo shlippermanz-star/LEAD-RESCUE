@@ -9,6 +9,28 @@ import { EventIcon } from "@/components/event-icon";
 import { retryJobAction, runAgentNowAction, setAgentStateAction } from "../actions";
 import { dateTime, timeAgo } from "@/lib/format";
 
+const AUDIT_LABEL: Record<string, string> = {
+  "appointment.confirmed": "Confirmed an appointment",
+  "appointment.created": "Added an appointment",
+  "billing.checkout_completed": "Subscription started",
+  "business.updated": "Updated business profile",
+  "agent.settings_updated": "Changed agent settings",
+  "agent.autosend_authorized": "Authorised automatic sending",
+  "agent.pause": "Paused the agent",
+  "agent.resume": "Resumed the agent",
+  "agent.stop": "Emergency stop",
+  "agent.unstop": "Lifted emergency stop",
+  "appointment.cancelled": "Cancelled an appointment",
+  "appointment.completed": "Marked an appointment completed",
+  "lead.created": "Added a lead",
+  "lead.deleted": "Deleted a lead",
+  "lead.opted_out": "Customer opted out",
+  "lead.status_changed": "Changed a lead's status",
+  "message.approved": "Approved a draft",
+  "message.manual": "Sent a manual reply",
+  "message.rejected": "Discarded a draft",
+};
+
 export const metadata = { title: "Agent activity" };
 
 const FILTERS = [
@@ -147,10 +169,11 @@ export default async function Activity({ searchParams }: { searchParams: Promise
             <ul className="divide-y divide-line">
               {audit.map((a) => (
                 <li key={a.id} className="flex items-center gap-2 px-4 py-2 text-[12px]">
-                  <span className="font-mono text-[11px] text-muted">{a.action}</span>
-                  <span className="ml-auto text-[11px] text-faint">{a.actor_type} · {timeAgo(a.created_at)}</span>
+                  <span className="text-fg/85">{AUDIT_LABEL[a.action] ?? a.action}</span>
+                  <span className="ml-auto whitespace-nowrap text-[11px] text-faint">{a.actor_type === "user" ? "You" : a.actor_type === "agent" ? "Agent" : "System"} · {timeAgo(a.created_at)}</span>
                 </li>
               ))}
+              {audit.length === 0 && <li className="px-4 py-6 text-center text-[12px] text-muted">No owner actions yet. Approvals, edits, status changes and settings changes are recorded here.</li>}
             </ul>
           </Card>
         </div>

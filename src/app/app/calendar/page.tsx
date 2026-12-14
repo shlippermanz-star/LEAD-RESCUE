@@ -30,6 +30,12 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
       [business.id, start, end],
     ),
   );
+  const heldAll = await asUser(user.id, (db) =>
+    db.query<Appointment & { lead_name: string | null }>(
+      `select a.*, l.name as lead_name from appointments a left join leads l on l.id = a.lead_id where a.business_id = $1 and a.status = 'held' and a.ends_at > now() order by a.starts_at limit 20`,
+      [business.id],
+    ),
+  );
   const hoursList = DAY_KEYS.map((k) => business.hours[k]).filter(Boolean) as { open: string; close: string }[];
   const minH = Math.min(8, ...hoursList.map((h) => Number(h.open.slice(0, 2))));
   const maxH = Math.max(18, ...hoursList.map((h) => Number(h.close.slice(0, 2)) + 1));
@@ -67,7 +73,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
             })}
             <div className="relative" style={{ height: (maxH - minH) * HOUR_PX }}>
               {Array.from({ length: maxH - minH }, (_, h) => (
-                <div key={h} className="absolute right-2 text-[10px] text-faint" style={{ top: h * HOUR_PX - 6 }}>{h === 0 ? "" : `${((minH + h + 11) % 12) + 1}${minH + h < 12 ? "a" : "p"}`}</div>
+                <div key={h} className="absolute right-2 text-[10px] text-faint" style={{ top: Math.max(2, h * HOUR_PX - 6) }}>{`${((minH + h + 11) % 12) + 1}${minH + h < 12 ? "a" : "p"}`}</div>
               ))}
             </div>
             {days.map((d, i) => {
@@ -83,6 +89,12 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                     const o = Number(h.open.slice(0, 2)) + Number(h.open.slice(3)) / 60;
                     const c = Number(h.close.slice(0, 2)) + Number(h.close.slice(3)) / 60;
                     return <div className="absolute inset-x-0 bg-white/[0.02]" style={{ top: (o - minH) * HOUR_PX, height: (c - o) * HOUR_PX }} />;
+                  })()}
+                  {offset === 0 && i === dow && (() => {
+                    const n = zonedParts(new Date(), tz);
+                    const t = (n.hour + n.minute / 60 - minH) * HOUR_PX;
+                    if (t < 0 || t > (maxH - minH) * HOUR_PX) return null;
+                    return <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t border-accent" style={{ top: t }}><span className="absolute -left-1 -top-1 size-2 rounded-full bg-accent" /></div>;
                   })()}
                   {dayAppts.map((a) => {
                     const s = zonedParts(new Date(a.starts_at), tz);
@@ -112,16 +124,16 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
         </Card>
         <div className="space-y-4">
           <Card>
-            <CardHeader title="Waiting for confirmation" />
+            <CardHeader title="Waiting for confirmation" description="Upcoming slots the agent is holding" />
             <div className="space-y-2 p-3">
-              {appts.filter((a) => a.status === "held").map((a) => (
+              {heldAll.map((a) => (
                 <div key={a.id} className="rounded-md border border-warn/30 p-2.5 text-[12px]">
                   <div className="font-medium">{a.lead_name}</div>
                   <div className="text-muted">{new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(a.starts_at))}</div>
                   <ActionForm action={confirmAppointmentAction} className="mt-2"><input type="hidden" name="appointmentId" value={a.id} /><Submit size="sm" variant="primary">Confirm booking</Submit></ActionForm>
                 </div>
               ))}
-              {!appts.some((a) => a.status === "held") && <p className="px-1 text-[12px] text-muted">No held slots this week.</p>}
+              {heldAll.length === 0 && <p className="px-1 text-[12px] text-muted">Nothing waiting. When the agent holds a slot for a customer, it appears here for you to confirm.</p>}
             </div>
           </Card>
           <Card>

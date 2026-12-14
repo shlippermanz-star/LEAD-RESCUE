@@ -69,6 +69,18 @@ await step("pipeline: drag a lead to another stage", async () => {
   await page.reload();
   await page.getByRole("region", { name: "Qualified column" }).getByText("Rachel Thompson").waitFor();
 });
+await step("hostile query strings never crash a page", async () => {
+  const urls = [
+    "/app/leads?sort=constructor&status=__proto__&urgency=toString&source=%27%3B--&q=%25%5C",
+    "/app/calendar?week=abc", "/app/calendar?week=99999", "/app?range=constructor", "/app/settings?tab=constructor",
+    "/app/activity?status=__proto__", "/app/leads/not-a-uuid", "/app/leads/00000000-0000-0000-0000-000000000000",
+    "/f/nope", "/invite/xyz", "/?demo=constructor",
+  ];
+  for (const u of urls) {
+    const r = await page.goto(base + u);
+    if (!r || r.status() >= 500) throw new Error(`${u} -> ${r?.status()}`);
+  }
+});
 await step("command palette finds a lead", async () => {
   await page.goto(base + "/app");
   await page.keyboard.press("Control+k");

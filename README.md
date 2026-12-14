@@ -5,7 +5,7 @@ It answers every new inquiry in minutes, asks the right qualifying questions, fo
 customers who go quiet, offers real appointment slots from your hours, and tells you exactly
 what needs your attention. You stay in control: by default **nothing is sent without your approval**.
 
-> Status: working MVP. 76 automated tests + 26 browser checks pass. See
+> Status: working MVP. 76 automated tests + 27 browser checks pass. See
 > [docs/PROGRESS.md](docs/PROGRESS.md) for what is done and what is next.
 
 ## Try it in 2 minutes (no accounts or keys needed)

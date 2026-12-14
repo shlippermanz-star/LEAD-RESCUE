@@ -367,6 +367,8 @@ export async function processReply(job: Job) {
     const start = new Date(lastOffer.meta.slotTimes[analysis.chosenSlotIndex - 1]);
     const end = new Date(start.getTime() + (c.business.booking_prefs.slotMinutes || 60) * 60_000);
     const held = await asService(async (db) => {
+      // Serialise slot holds per business so two customers can never grab the same time concurrently.
+      await db.query(`select pg_advisory_xact_lock(hashtext($1))`, [`appt:${c.business.id}`]);
       const clash = await db.query(`select 1 from appointments where business_id = $1 and status in ('held','confirmed') and starts_at < $3 and ends_at > $2`, [c.business.id, start, end]);
       if (clash.length) return null;
       const appt = (

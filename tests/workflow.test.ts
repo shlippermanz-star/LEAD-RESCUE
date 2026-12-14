@@ -142,6 +142,28 @@ describe("AI agent workflow scenarios (simulated AI, no real email)", () => {
     expect(conf.guardrail_flags).toEqual([]); // allowed now: booking really is confirmed
   });
 
+  it("6b. two customers picking the same time: only one hold, the other gets fresh options", async () => {
+    const a = await newLead("Can I book a visit to fix a dripping tap? Mornings are best.", "Alex Kay (TEST)");
+    const b = await newLead("I'd like to book someone to look at my water heater, mornings please.", "Bea Lin (TEST)");
+    const [offerA] = await outbound(a.id);
+    const [offerB] = await outbound(b.id);
+    // Force both offers to contain the same first slot (as happens when two leads ask at the same time).
+    await asService((db) => db.query(`update messages set meta = $2 where id = $1`, [offerB.id, JSON.stringify(offerA.meta)]));
+    await approveMessage(offerA.id, userId);
+    await approveMessage(offerB.id, userId);
+    await tick({ businessId: bizId });
+    await recordInboundReply({ leadId: a.id, body: "Option 1 please" });
+    await recordInboundReply({ leadId: b.id, body: "Option 1 please" });
+    await Promise.all([tick({ businessId: bizId }), tick({ businessId: bizId })]);
+    const holds = await asService((db) => db.query<{ lead_id: string }>(`select lead_id from appointments where starts_at = $1 and status in ('held','confirmed')`, [offerA.meta.slotTimes![0]]));
+    expect(holds).toHaveLength(1);
+    const loser = holds[0].lead_id === a.id ? b.id : a.id;
+    expect((await asService((db) => db.query(`select 1 from appointments where lead_id = $1`, [loser])))).toHaveLength(0);
+    const last = (await outbound(loser)).at(-1)!;
+    expect(last.body).not.toMatch(/held .* for you/i);
+    expect(last.meta.slots?.length ?? 0).toBeGreaterThan(0);
+  });
+
   it("7. opt-out: all automation stops, pending drafts rejected, no further messages", async () => {
     const l = await newLead("Need a quote for drain cleaning in Toronto, 1 Main St.", "Chris Fox (TEST)");
     await approveMessage((await outbound(l.id))[0].id, userId);

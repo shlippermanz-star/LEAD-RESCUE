@@ -8,7 +8,7 @@ import { roleIn } from "@/lib/team/invitations";
 import { asService, asUser } from "@/lib/db/client";
 import { Badge, Card, CardHeader, Field, Input, PageHeader, Select, Textarea, cn } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/action-form";
-import { changePasswordAction, regenerateCalendarFeedAction, inviteTeammateAction, removeTeammateAction, revokeInvitationAction, saveAgentAction, saveBusinessAction } from "../actions";
+import { changePasswordAction, deleteWorkspaceAction, regenerateCalendarFeedAction, inviteTeammateAction, removeTeammateAction, revokeInvitationAction, saveAgentAction, saveBusinessAction } from "../actions";
 import { DEFAULT_MODEL } from "@/lib/agent/brain-anthropic";
 import { supabaseAuthEnabled } from "@/lib/auth/supabase";
 import { dateTime } from "@/lib/format";
@@ -259,6 +259,15 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <Submit variant="primary" pendingText="Saving…">Change password</Submit>
             </ActionForm>
           )}
+        </Card>
+      )}
+      {tab === "account" && role === "owner" && (
+        <Card className="mt-4 max-w-xl border-bad/30">
+          <CardHeader title="Delete workspace" description="Permanently deletes every lead, message, appointment, setting and log in this workspace, and removes your team's access. Any paid subscription is cancelled first. This can't be undone." />
+          <ActionForm action={deleteWorkspaceAction} className="space-y-3 p-4">
+            <Field label={`Type "${b.name}" to confirm`}><Input name="confirmName" autoComplete="off" required /></Field>
+            <Submit variant="danger" pendingText="Deleting…">Delete workspace forever</Submit>
+          </ActionForm>
         </Card>
       )}
     </>

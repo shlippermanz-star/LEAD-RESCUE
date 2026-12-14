@@ -193,7 +193,7 @@ await step("forgot password: generic confirmation, bad reset link refused", asyn
   await r.goto(base + "/login");
   await r.getByRole("link", { name: "Forgot password?" }).click();
   await r.waitForURL("**/forgot-password");
-  await r.getByLabel("Email").fill("nobody-here@example.invalid");
+  await r.getByLabel("Email").fill(`nobody-${Date.now()}@example.invalid`); // unique: resets are capped per address
   await r.getByRole("button", { name: "Send reset link" }).click();
   await r.getByText(/If an account exists for that email/).waitFor();
   await r.goto(base + "/reset-password?token=00000000-0000-4000-8000-000000000000.9999999999." + "A".repeat(43));
@@ -272,6 +272,15 @@ await step("signup → onboarding → invite teammate → teammate joins", async
   // Members get a read-only Settings notice (owner/admin-only changes are also enforced server-side).
   await q.goto(base + "/app/settings");
   await q.getByText("Only the owner or an admin can change them").waitFor();
+  // The member sees no "Delete workspace" option; the owner deletes it and lands back on onboarding.
+  await q.goto(base + "/app/settings?tab=account");
+  if (await q.getByRole("button", { name: "Delete workspace forever" }).count()) throw new Error("member can see delete workspace");
+  await p.goto(base + "/app/settings?tab=account");
+  await p.getByLabel(/^Type "Smoke Test Roofing" to confirm/).fill("Smoke Test Roofing");
+  await p.getByRole("button", { name: "Delete workspace forever" }).click();
+  await p.waitForURL("**/onboarding");
+  await q.goto(base + "/app");
+  await q.waitForURL("**/onboarding");
   await ctx2.close();
   await ctx.close();
 });

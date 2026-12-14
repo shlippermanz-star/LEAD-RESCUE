@@ -19,15 +19,16 @@ export async function POST(req: Request) {
     if (!fresh.length) return; // already handled (Stripe retries)
     if (event.type === "checkout.session.completed") {
       const cs = event.data.object as Stripe.Checkout.Session;
-      const bid = cs.metadata?.business_id;
+      const bid = validBusinessId(cs.metadata?.business_id);
       if (bid) {
-        await db.query(`update subscriptions set plan = $2, status = 'active', stripe_customer_id = $3, stripe_subscription_id = $4, updated_at = now() where business_id = $1`, [bid, cs.metadata?.plan ?? "starter", typeof cs.customer === "string" ? cs.customer : cs.customer?.id ?? null, typeof cs.subscription === "string" ? cs.subscription : cs.subscription?.id ?? null]);
-        await audit(db, { business_id: bid, actor_type: "system", action: "billing.checkout_completed", meta: { plan: cs.metadata?.plan } });
+        const r = await db.query(`update subscriptions set plan = $2, status = 'active', stripe_customer_id = $3, stripe_subscription_id = $4, updated_at = now() where business_id = $1 returning business_id`, [bid, cs.metadata?.plan ?? "starter", typeof cs.customer === "string" ? cs.customer : cs.customer?.id ?? null, typeof cs.subscription === "string" ? cs.subscription : cs.subscription?.id ?? null]);
+        // The workspace may have been deleted since checkout started: acknowledge and move on.
+        if (r.length) await audit(db, { business_id: bid, actor_type: "system", action: "billing.checkout_completed", meta: { plan: cs.metadata?.plan } });
       }
     }
     if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
       const sub = event.data.object as Stripe.Subscription;
-      const bid = sub.metadata?.business_id;
+      const bid = validBusinessId(sub.metadata?.business_id);
       if (bid) {
         const periodEnd = (sub as unknown as { current_period_end?: number }).current_period_end ?? sub.items?.data?.[0]?.current_period_end;
         await db.query(`update subscriptions set status = $2, plan = coalesce($3, plan), current_period_end = $4, updated_at = now() where business_id = $1`, [
@@ -40,4 +41,9 @@ export async function POST(req: Request) {
     }
   });
   return NextResponse.json({ received: true });
+}
+
+/** Metadata comes from Stripe; only a well-formed UUID is used in a query (anything else is ignored, not retried forever). */
+function validBusinessId(v: unknown): string | null {
+  return typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null;
 }

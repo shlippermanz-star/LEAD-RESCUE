@@ -44,4 +44,11 @@ describe("Stripe webhook", () => {
     expect((await send(evt)).status).toBe(200);
     expect((await sub()).status).toBe("canceled");
   });
+
+  it("events for a deleted workspace or with junk metadata are acknowledged, not retried forever", async () => {
+    const gone = { id: "evt_3", object: "event", type: "checkout.session.completed", data: { object: { object: "checkout.session", customer: "cus_9", subscription: "sub_9", metadata: { business_id: "6f1c2d3e-4a5b-4c6d-8e9f-0a1b2c3d4e5f", plan: "starter" } } } };
+    expect((await send(gone)).status).toBe(200);
+    const junk = { id: "evt_4", object: "event", type: "customer.subscription.updated", data: { object: { object: "subscription", status: "active", metadata: { business_id: "'; drop table leads; --" } } } };
+    expect((await send(junk)).status).toBe(200);
+  });
 });

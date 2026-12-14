@@ -526,3 +526,15 @@ export async function changePasswordAction(_: ActionState, form: FormData): Prom
     return "Password changed. Other devices have been signed out.";
   });
 }
+
+export async function deleteWorkspaceAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const { user, business } = await requireWorkspace();
+  if (!(await rateLimit(`ws-delete:${user.id}`, 5, 3600))) return { ok: false, error: "Too many attempts. Try again later." };
+  try {
+    const { deleteWorkspace } = await import("@/lib/data/delete-workspace");
+    await deleteWorkspace(user.id, business.id, String(form.get("confirmName") ?? ""));
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
+  }
+  redirect(user.demo ? "/auth/demo-expired" : "/onboarding");
+}

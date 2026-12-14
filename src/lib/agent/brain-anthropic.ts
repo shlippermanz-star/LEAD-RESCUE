@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { AnalysisSchema, DraftSchema, type Analysis, type Brain, type BrainContext, type Draft, type DraftRequest } from "./brain-types";
 import { analyzeSystem, analyzeUser, draftSystem, draftUser } from "./prompts";
 
@@ -12,10 +12,13 @@ export function createAnthropicBrain(apiKey: string, model?: string | null): Bra
     mode: "anthropic",
     model: m,
     async analyze(ctx: BrainContext, latest: string, offeredSlots?: string[]): Promise<Analysis> {
-      const res = await client.messages.parse({
+      const res = await client.beta.messages.parse({
+        // If the model declines for policy reasons, the API retries on its default fallback model.
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
         model: m,
         max_tokens: 4000,
-        output_config: { effort: "low", format: zodOutputFormat(AnalysisSchema) },
+        output_config: { effort: "low", format: betaZodOutputFormat(AnalysisSchema) },
         system: analyzeSystem(ctx),
         messages: [{ role: "user", content: analyzeUser(ctx, latest, offeredSlots) }],
       });
@@ -23,10 +26,13 @@ export function createAnthropicBrain(apiKey: string, model?: string | null): Bra
       return res.parsed_output;
     },
     async draft(req: DraftRequest): Promise<Draft> {
-      const res = await client.messages.parse({
+      const res = await client.beta.messages.parse({
+        // If the model declines for policy reasons, the API retries on its default fallback model.
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
         model: m,
         max_tokens: 6000,
-        output_config: { effort: "medium", format: zodOutputFormat(DraftSchema) },
+        output_config: { effort: "medium", format: betaZodOutputFormat(DraftSchema) },
         system: draftSystem(req),
         messages: [{ role: "user", content: draftUser(req) }],
       });

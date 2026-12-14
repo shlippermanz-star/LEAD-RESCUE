@@ -148,7 +148,7 @@ export interface Message {
   ai_generated: boolean;
   ai_mode: string;
   guardrail_flags: GuardrailFlag[];
-  meta: { slots?: string[]; slotTimes?: string[]; appointmentId?: string; aiError?: string };
+  meta: { slots?: string[]; slotTimes?: string[]; appointmentId?: string; aiError?: string; send_failed?: string; sending_at?: string };
   provider_message_id: string | null;
   error: string | null;
   approved_by: string | null;

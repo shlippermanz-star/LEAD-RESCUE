@@ -129,7 +129,8 @@ export function UrgencyBadge({ urgency }: { urgency: Urgency }) {
   const t: Record<Urgency, Tone> = { low: "neutral", normal: "neutral", high: "warn", emergency: "bad" };
   return <Badge tone={t[urgency]}>{urgency === "emergency" ? "Emergency" : urgency === "high" ? "High urgency" : "Low"}</Badge>;
 }
-export function MessageStatusBadge({ status }: { status: MessageStatus }) {
+export function MessageStatusBadge({ status, sendFailed }: { status: MessageStatus; sendFailed?: boolean }) {
+  if (status === "approved" && sendFailed) return <Badge tone="bad">Sending failed · retry in Agent activity</Badge>;
   const map: Record<MessageStatus, [Tone, string]> = {
     received: ["neutral", "Received"],
     pending_approval: ["warn", "Needs approval"],

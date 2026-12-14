@@ -93,7 +93,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                       <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px] text-faint">
                         <span className="font-medium text-muted">{m.direction === "inbound" ? lead.name : m.kind === "manual" ? "You" : `${business.name} (agent)`}</span>
                         <span>{dateTime(m.created_at, tz)}</span>
-                        {m.direction === "outbound" && <MessageStatusBadge status={m.status} />}
+                        {m.direction === "outbound" && <MessageStatusBadge status={m.status} sendFailed={Boolean(m.meta?.send_failed)} />}
                         {m.kind !== "customer" && m.kind !== "manual" && m.direction === "outbound" && <span className="capitalize">{m.kind}</span>}
                       </div>
                       <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-fg/90">{m.body}</p>

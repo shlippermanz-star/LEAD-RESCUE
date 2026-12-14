@@ -553,7 +553,7 @@ export async function deliverMessage(messageId: string): Promise<Message> {
   return asService(async (db) => {
     const m = (
       await db.query<Message>(
-        `update messages set status = $2, sent_at = now(), provider_message_id = $3, error = $4 where id = $1 and status = 'approved' returning *`,
+        `update messages set status = $2, sent_at = now(), provider_message_id = $3, error = $4, meta = meta - 'send_failed' - 'sending_at' where id = $1 and status = 'approved' returning *`,
         [msg.id, decision.live ? "sent" : "simulated", providerId, decision.live ? null : decision.reason],
       )
     )[0];
@@ -678,7 +678,16 @@ export const jobHandlers: Record<string, JobHandler> = {
   process_reply: processReply,
   send_followup: sendFollowup,
   send_message: async (job) => {
-    await deliverMessage(String(job.payload.messageId));
+    try {
+      await deliverMessage(String(job.payload.messageId));
+    } catch (err) {
+      // Last attempt failed: flag the message so the owner sees "Sending failed" instead of "sending" forever.
+      if (job.attempts >= job.max_attempts) {
+        const reason = (err instanceof Error ? err.message : String(err)).slice(0, 300);
+        await asService((db) => db.query(`update messages set meta = meta || jsonb_build_object('send_failed', $2::text) where id = $1 and status = 'approved'`, [String(job.payload.messageId), reason])).catch(() => undefined);
+      }
+      throw err;
+    }
   },
 };
 

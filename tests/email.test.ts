@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { asService } from "@/lib/db/client";
-import { approveMessage, deliverMessage, ingestLead, tick } from "@/lib/agent/engine";
+import { approveMessage, deliverMessage, ingestLead, jobHandlers, tick } from "@/lib/agent/engine";
 import { deliveryDecision, fromHeader } from "@/lib/email/provider";
 import type { Message } from "@/lib/types";
 import { createBusiness, createUser, freshDb } from "./helpers";
@@ -13,6 +13,7 @@ let bizId = "";
 let userId = "";
 const calls: { headers: Record<string, string>; body: Record<string, unknown> }[] = [];
 let failNext = false;
+let failAlways = false;
 
 beforeAll(async () => {
   await freshDb();
@@ -23,6 +24,7 @@ beforeAll(async () => {
   vi.stubEnv("EMAIL_FROM", "Ignored Name <hello@mail.test.invalid>");
   vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
     await new Promise((r) => setTimeout(r, 30)); // simulate network latency so races overlap
+    if (failAlways) return new Response("provider down", { status: 503 });
     if (failNext) { failNext = false; return new Response("provider down", { status: 503 }); }
     calls.push({ headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) });
     return Response.json({ id: `re_${calls.length}` });
@@ -95,5 +97,20 @@ describe("email delivery safety", () => {
     const stored = await asService(async (db) => (await db.query<Message>(`select body from messages where id = $1`, [m.id]))[0]);
     expect(stored.body).not.toContain("Unsubscribe:");
     vi.stubEnv("APP_URL", "");
+  });
+
+  it("after the final failed attempt the message is flagged 'send failed'; a later successful retry clears it", async () => {
+    const m = await approvedDraft();
+    failAlways = true;
+    const job = { id: "x", business_id: bizId, lead_id: null, type: "send_message", payload: { messageId: m.id }, attempts: 5, max_attempts: 5 } as never;
+    await expect(jobHandlers.send_message!(job)).rejects.toThrow(/Resend error 503/);
+    const flagged = await asService(async (db) => (await db.query<Message>(`select * from messages where id = $1`, [m.id]))[0]);
+    expect(flagged.status).toBe("approved");
+    expect(flagged.meta.send_failed).toMatch(/503/);
+    failAlways = false;
+    await deliverMessage(m.id);
+    const ok = await asService(async (db) => (await db.query<Message>(`select * from messages where id = $1`, [m.id]))[0]);
+    expect(ok.status).toBe("sent");
+    expect(ok.meta.send_failed).toBeUndefined();
   });
 });

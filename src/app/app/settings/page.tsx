@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { CheckCircle2, CircleDashed } from "lucide-react";
 import { CopyField } from "@/components/copy-field";
+import { AgentPreview } from "@/components/agent-preview";
 import { requireWorkspace } from "@/lib/auth";
 import { asService, asUser } from "@/lib/db/client";
 import { Badge, Card, CardHeader, Field, Input, PageHeader, Select, Textarea, cn } from "@/components/ui";
@@ -101,6 +102,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </ActionForm>
       )}
 
+      {tab === "agent" && <div className="mb-4 max-w-3xl"><AgentPreview /></div>}
       {tab === "agent" && (
         <ActionForm action={saveAgentAction} className="max-w-3xl space-y-4">
           <Card>

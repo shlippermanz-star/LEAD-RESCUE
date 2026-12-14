@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { asService, asUser } from "@/lib/db/client";
 import { audit, logEvent } from "@/lib/data/repo";
-import { approveMessage, confirmAppointment, deliverMessage, ingestLead, recordInboundReply, rejectMessage, tick } from "@/lib/agent/engine";
+import { approveMessage, confirmAppointment, deliverMessage, ingestLead, previewAgent, recordInboundReply, rejectMessage, tick } from "@/lib/agent/engine";
 import { cancelJobs } from "@/lib/jobs/queue";
 import { DEMO_REPLIES, DEMO_SCENARIOS } from "@/lib/demo/seed";
 import { LEAD_STATUSES, type Hours } from "@/lib/types";
@@ -437,4 +437,29 @@ export async function regenerateCalendarFeedAction(): Promise<ActionState> {
     });
     return "New calendar link created. The old link no longer works.";
   });
+}
+
+/* ---------------- agent preview ---------------- */
+
+export type PreviewState =
+  | { ok: true; inquiry: string; name: string; subject: string; body: string; summary: string; service: string; urgency: string; priority: number; flags: { code: string; message: string }[]; mode: string; injection: boolean; approval: string }
+  | { ok: false; error: string }
+  | undefined;
+
+export async function previewAgentAction(_: PreviewState, form: FormData): Promise<PreviewState> {
+  try {
+    const { user, business } = await requireWorkspace();
+    if (!(await rateLimit(`preview:${user.id}`, 30, 3600))) return { ok: false, error: "Too many previews this hour. Try again later." };
+    const inquiry = z.string().trim().min(5, "Write a sample customer message (at least a few words).").max(2000).parse(form.get("inquiry"));
+    const name = z.string().trim().max(80).parse(form.get("name") || "Sample Customer");
+    const p = await previewAgent(business.id, { name, inquiry });
+    return {
+      ok: true, inquiry, name, subject: p.draft.subject, body: p.draft.body, summary: p.analysis.summary, service: p.analysis.service, urgency: p.analysis.urgency,
+      priority: p.analysis.priority, flags: p.flags.map((f) => ({ code: f.code, message: f.message })), mode: p.mode, injection: p.injection.flagged,
+      approval: p.approval.required ? p.approval.why : "Would be sent automatically (auto-send is authorised)",
+    };
+  } catch (e) {
+    if (e && typeof e === "object" && "digest" in e) throw e;
+    return { ok: false, error: e instanceof z.ZodError ? e.issues[0].message : e instanceof Error ? e.message : "Preview failed" };
+  }
 }

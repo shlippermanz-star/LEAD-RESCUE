@@ -633,3 +633,33 @@ export async function tick(opts: { businessId?: string; limit?: number } = {}) {
   }
   return total;
 }
+
+/* ------------------------------------------------------------------ */
+/* Preview ("try the agent") — nothing is stored or sent              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Runs the real analysis + drafting + guardrails on a sample inquiry so an owner can see how the agent
+ * would respond with their current settings. Writes nothing and sends nothing.
+ */
+export async function previewAgent(businessId: string, sample: { name: string; inquiry: string }) {
+  const { business, settings, forbidden } = await asService(async (db) => ({
+    business: (await getBusiness(db, businessId))!,
+    settings: await getSettings(db, businessId),
+    forbidden: await otherContacts(db, businessId, "00000000-0000-0000-0000-000000000000"),
+  }));
+  const now = new Date();
+  const lead: Lead = {
+    id: "00000000-0000-0000-0000-000000000000", business_id: businessId, name: sample.name, email: "preview@example.invalid", phone: "",
+    inquiry: sample.inquiry, service_requested: "", source: "preview", status: "new", ai_summary: "", priority_score: 50, urgency: "normal", intent: "",
+    estimated_value_cents: 0, won_value_cents: null, next_action: "", next_action_at: null, opted_out: false, opted_out_at: null, needs_human: false,
+    human_reason: "", injection_flag: false, followup_count: 0, first_response_at: null, last_outbound_at: null, last_inbound_at: null, recovered: false,
+    lost_reason: "", reply_token: "", is_demo: business.is_demo, created_at: now, updated_at: now,
+  };
+  const injection = detectInjection(sample.inquiry);
+  const c: Ctx = { lead, business, settings, history: [], forbidden, appts: [] };
+  const a = await analyzeSafely(c, sample.inquiry);
+  const d = await draftWithGuardrails({ ...c, lead: { ...lead, service_requested: a.analysis.service, urgency: a.analysis.urgency, needs_human: a.analysis.needsHuman, injection_flag: injection.flagged } }, a.analysis, "initial");
+  const approval = requiresApproval(settings, "initial", d.flags, { needs_human: a.analysis.needsHuman, injection_flag: injection.flagged });
+  return { analysis: a.analysis, draft: d.draft, flags: d.flags, mode: d.mode, injection, approval };
+}

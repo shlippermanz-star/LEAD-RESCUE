@@ -19,7 +19,7 @@ const SERVICE_KEYWORDS: [RegExp, string][] = [
   [/install|replace|new unit|upgrade/i, "Installation"],
 ];
 
-const EMERGENCY = /\b(emergency|burst|flood(ing|ed)?|gas smell|smell gas|no heat|carbon monoxide|sparking|water everywhere|urgent(ly)?|asap|right now|immediately)\b/i;
+const EMERGENCY = /\b(emergency|burst|flood(ing|ed)?|gas smell|smell(s|ing)? (of )?gas|no heat|(furnace|heat(er|ing)?|boiler)( has)? (stopped|died|quit|isn'?t working|not working|won'?t (turn on|start|light))|freezing|no (hot )?water|sewage|leak(ing)? (from|through) (the )?ceiling|carbon monoxide|co alarm|sparking|burning smell|water everywhere|urgent(ly)?|asap|right now|immediately)\b/i;
 const HIGH = /\b(today|tonight|tomorrow|this week|soon|quickly)\b/i;
 const PRICING = /\b(how much|price|pricing|cost|rate|charge|quote|estimate|ballpark)\b/i;
 const BOOKING = /\b(book|appointment|schedule|come (out|by|over)|available|availability|when can|works for me|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon)\b/i;

@@ -66,6 +66,13 @@ await step("private calendar feed serves this workspace's appointments", async (
   const body = await r.text();
   if (r.status() !== 200 || !body.startsWith("BEGIN:VCALENDAR") || !body.includes("Sofia Martins")) throw new Error("bad feed " + r.status());
 });
+await step("agent preview shows a draft without saving anything", async () => {
+  await page.goto(base + "/app/settings?tab=agent");
+  await page.getByLabel("Customer message", { exact: true }).fill("How much to replace a kitchen faucet? I'm in Leaside.");
+  await page.getByRole("button", { name: "Preview reply" }).click();
+  await page.getByText("Subject:").first().waitFor();
+  await page.getByText("In real use:").waitFor();
+});
 await step("pipeline: drag a lead to another stage", async () => {
   await page.goto(base + "/app/pipeline");
   const card = page.getByRole("region", { name: "New column" }).locator("[draggable=true]", { hasText: "Rachel Thompson" });

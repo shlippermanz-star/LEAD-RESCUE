@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { isValidTimeZone, validateHours } from "@/lib/hours";
 import { getCurrentUser, signIn, signOut, signUp, setLocalSession, clientIp } from "@/lib/auth";
 import { asService } from "@/lib/db/client";
 import { createBusinessForUser } from "@/lib/data/business";
@@ -64,7 +65,10 @@ export async function onboardingAction(_: ActionState, form: FormData): Promise<
   const p = parsed.data;
   const exists = await asService((db) => db.query(`select 1 from memberships where user_id = $1`, [user.id]));
   if (exists.length) redirect("/app");
+  if (!isValidTimeZone(p.timezone)) return { error: "Unknown timezone. Use a name like America/Toronto." };
   const hours = Object.fromEntries(DAYS.map((d) => [d, f[`day_${d}`] === "on" ? { open: p.open, close: p.close } : null]));
+  const hoursError = validateHours(hours);
+  if (hoursError) return { error: hoursError };
   await asService((db) =>
     createBusinessForUser(db, user.id, {
       name: p.name,

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { isValidTimeZone, validateHours } from "@/lib/hours";
 import { requireWorkspace } from "@/lib/auth";
 import { asService, asUser } from "@/lib/db/client";
 import { audit, logEvent } from "@/lib/data/repo";
@@ -36,6 +37,11 @@ async function guard(fn: () => Promise<string | void>): Promise<ActionState> {
     return { ok: true, message: message || undefined };
   } catch (e) {
     if (e && typeof e === "object" && "digest" in e && String((e as { digest: string }).digest).startsWith("NEXT_REDIRECT")) throw e;
+    if (e instanceof z.ZodError) {
+      const issue = e.issues[0];
+      const field = issue?.path.join(".");
+      return { ok: false, error: field ? `${field.replace(/_/g, " ")}: ${issue.message}` : issue?.message || "Please check the form." };
+    }
     return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
   }
 }
@@ -338,11 +344,9 @@ export async function saveBusinessAction(_: ActionState, form: FormData): Promis
         const [name, ...rest] = l.split("|").map((x) => x.trim());
         return { name, description: rest[0] || undefined, priceInfo: rest[1] || undefined };
       });
-    try {
-      new Intl.DateTimeFormat("en", { timeZone: s.timezone });
-    } catch {
-      throw new Error("Unknown timezone");
-    }
+    if (!isValidTimeZone(s.timezone)) throw new Error("Unknown timezone. Use a name like America/Toronto.");
+    const hoursError = validateHours(hours);
+    if (hoursError) throw new Error(hoursError);
     await asUser(user.id, async (db) => {
       await db.query(
         `update businesses set name=$2, industry=$3, description=$4, services=$5, service_areas=$6, phone=$7, email=$8, website=$9, pricing_notes=$10, policies=$11, timezone=$12,

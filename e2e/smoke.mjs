@@ -132,7 +132,7 @@ await step("mobile layout renders", async () => {
   await page.getByRole("button", { name: "Open menu" }).waitFor();
   await shot("19-mobile");
 });
-await step("signup → onboarding → empty real workspace", async () => {
+await step("signup → onboarding → invite teammate → teammate joins", async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": runIp } });
   const p = await ctx.newPage();
   await p.goto(base + "/signup");
@@ -150,6 +150,29 @@ await step("signup → onboarding → empty real workspace", async () => {
   await p.waitForTimeout(900);
   await p.screenshot({ path: "e2e/screenshots/21-new-workspace.png" });
   if (await p.getByText("Demo workspace.").count()) throw new Error("real workspace shows demo banner");
+
+  // Invite a teammate and have them join through the link.
+  const mate = `mate${Date.now()}@example.invalid`;
+  await p.goto(base + "/app/settings?tab=team");
+  await p.getByLabel("Email").fill(mate);
+  await p.getByRole("button", { name: "Create invite link" }).click();
+  const linkInput = p.getByRole("textbox", { name: `invite link for ${mate}`, exact: true });
+  await linkInput.waitFor();
+  const link = await linkInput.inputValue();
+  await p.screenshot({ path: "e2e/screenshots/22-team.png" });
+  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": runIp } });
+  const q = await ctx2.newPage();
+  await q.goto(link);
+  await q.getByText("Join Smoke Test Roofing").waitFor();
+  await q.getByRole("link", { name: "Create an account" }).click();
+  await q.waitForURL("**/signup**");
+  await q.getByLabel("Password").fill("another-strong-password");
+  await q.getByRole("button", { name: "Create account" }).click();
+  await q.waitForURL("**/invite/**");
+  await q.getByRole("button", { name: "Accept invitation" }).click();
+  await q.waitForURL("**/app");
+  await q.getByText("Smoke Test Roofing").first().waitFor();
+  await ctx2.close();
   await ctx.close();
 });
 

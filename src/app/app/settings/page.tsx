@@ -3,10 +3,10 @@ import { headers } from "next/headers";
 import { CheckCircle2, CircleDashed } from "lucide-react";
 import { CopyField } from "@/components/copy-field";
 import { requireWorkspace } from "@/lib/auth";
-import { asUser } from "@/lib/db/client";
+import { asService, asUser } from "@/lib/db/client";
 import { Badge, Card, CardHeader, Field, Input, PageHeader, Select, Textarea, cn } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/action-form";
-import { saveAgentAction, saveBusinessAction } from "../actions";
+import { inviteTeammateAction, removeTeammateAction, revokeInvitationAction, saveAgentAction, saveBusinessAction } from "../actions";
 import { DEFAULT_MODEL } from "@/lib/agent/brain-anthropic";
 import { supabaseAuthEnabled } from "@/lib/auth/supabase";
 import { dateTime } from "@/lib/format";
@@ -33,8 +33,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const requested = (await searchParams).tab;
   const tab = TABS.some(([k]) => k === requested) ? requested! : "business";
   const h = await headers();
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
-  const team = tab === "team" ? await asUser(user.id, (db) => db.query<{ user_id: string; role: string; created_at: Date }>(`select user_id, role, created_at from memberships where business_id = $1`, [b.id])) : [];
+  const origin = process.env.APP_URL?.replace(/\/$/, "") || `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  // Membership was verified by requireWorkspace; emails live in auth.users, which only the service role can read.
+  const team = tab === "team" ? await asService((db) => db.query<{ user_id: string; role: string; email: string; created_at: Date }>(`select m.user_id, m.role, u.email, m.created_at from memberships m join auth.users u on u.id = m.user_id where m.business_id = $1 order by m.created_at`, [b.id])) : [];
+  const invites = tab === "team" ? await asUser(user.id, (db) => db.query<{ id: string; email: string; role: string; token: string; expires_at: Date }>(`select id, email, role, token, expires_at from invitations where business_id = $1 and accepted_at is null and revoked_at is null and expires_at > now() order by created_at desc`, [b.id])) : [];
+  const myRole = team.find((m) => m.user_id === user.id)?.role;
+  const canManage = myRole === "owner" || myRole === "admin";
 
   return (
     <>
@@ -180,17 +184,52 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       )}
 
       {tab === "team" && (
-        <Card className="max-w-3xl">
-          <CardHeader title="Team members" description="Everyone here shares this workspace's leads. Multi-user invitations are part of the Business plan roadmap." />
-          <ul className="divide-y divide-line">
-            {team.map((m) => (
-              <li key={m.user_id} className="flex items-center gap-2 px-4 py-3 text-[13px]">
-                <span>{m.user_id === user.id ? `${user.email} (you)` : m.user_id}</span>
-                <Badge className="ml-auto capitalize">{m.role}</Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <div className="max-w-3xl space-y-4">
+          <Card>
+            <CardHeader title="Team members" description="Everyone here shares this workspace's leads, approvals and calendar." />
+            <ul className="divide-y divide-line">
+              {team.map((m) => (
+                <li key={m.user_id} className="flex items-center gap-3 px-4 py-3 text-[13px]">
+                  <span className="flex size-7 items-center justify-center rounded-full bg-raised text-[11px] font-medium uppercase text-muted">{m.email.slice(0, 1)}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate">{m.email}{m.user_id === user.id && <span className="text-faint"> (you)</span>}</div>
+                    <div className="text-[11px] text-faint">Joined {dateTime(m.created_at, b.timezone)}</div>
+                  </div>
+                  <Badge className="capitalize">{m.role}</Badge>
+                  {myRole === "owner" && m.role !== "owner" && (
+                    <ActionForm action={removeTeammateAction} showMessage={false}><input type="hidden" name="userId" value={m.user_id} /><Submit size="sm" variant="ghost" pendingText="Removing…">Remove</Submit></ActionForm>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+          {canManage && !b.is_demo && (
+            <Card>
+              <CardHeader title="Invite a teammate" description="They get a private link that works once, for 7 days, and only for the email you enter." />
+              <ActionForm action={inviteTeammateAction} resetOnSuccess className="grid gap-2 p-4 sm:grid-cols-[1fr_170px_auto] sm:items-end [&>p]:col-span-full">
+                <Field label="Email"><Input name="email" type="email" required placeholder="dispatcher@yourcompany.com" /></Field>
+                <Field label="Role"><Select name="role" defaultValue="member"><option value="member">Member</option><option value="admin">Admin (can invite)</option></Select></Field>
+                <Submit variant="primary" pendingText="Creating…">Create invite link</Submit>
+              </ActionForm>
+              {invites.length > 0 && (
+                <ul className="divide-y divide-line border-t border-line">
+                  {invites.map((i) => (
+                    <li key={i.id} className="space-y-2 px-4 py-3">
+                      <div className="flex items-center gap-2 text-[13px]">
+                        <span className="truncate">{i.email}</span>
+                        <Badge className="capitalize">{i.role}</Badge>
+                        <span className="ml-auto text-[11px] text-faint">Expires {dateTime(i.expires_at, b.timezone)}</span>
+                        <ActionForm action={revokeInvitationAction} showMessage={false}><input type="hidden" name="invitationId" value={i.id} /><Submit size="sm" variant="ghost" pendingText="…">Cancel</Submit></ActionForm>
+                      </div>
+                      <CopyField label={`invite link for ${i.email}`} value={`${origin}/invite/${i.token}`} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
+          {b.is_demo && <p className="text-[12px] text-muted">Invitations are turned off in the demo workspace.</p>}
+        </div>
       )}
     </>
   );

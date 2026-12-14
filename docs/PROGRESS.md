@@ -1,6 +1,9 @@
 # Progress note (read this first when resuming)
 
-_Last updated: 2026-12-14 ~00:00 Toronto._
+_Last updated: 2026-12-14 ~00:15 Toronto._
+
+Added since the first note: team invitations, CSV export, website embed code, getting-started
+checklist, exactly-once email sending, double-booking lock, Claude refusal fallbacks, CI.
 
 ## State
 
@@ -14,7 +17,7 @@ _Last updated: 2026-12-14 ~00:00 Toronto._
 
 ## Tests (last run)
 
-- `npm test`: **70/70 pass** on PGlite; also 70/70 against real Postgres 16
+- `npm test`: **74/74 pass** on PGlite; also 74/74 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
 - `npm run e2e` (app on port 3100): **25/25 browser checks pass**.
 - `npm run typecheck` and `next build` clean.
@@ -26,12 +29,13 @@ _Last updated: 2026-12-14 ~00:00 Toronto._
 
 ## Known limitations
 
-- Email only (no SMS). Single owner per workspace (no team invites yet).
+- Email only (no SMS). Team invites work by copyable link (invite emails are not sent automatically yet).
+- Members and admins can do everything in the workspace except team management; finer permissions are not built.
 - Local PGlite database handles one connection at a time (fine for dev, use Supabase in production).
 - Demo uses the simulated agent by default.
 
 ## Next ideas (in priority order)
 
 1. Lead detail and inbox visual polish to match the new dashboard.
-2. Team invites; SMS via Twilio; Google Calendar sync.
+2. SMS via Twilio; Google Calendar sync; email the invite link automatically.
 3. More tests: guardrail edge cases, inbound route, rate-limit, API routes.

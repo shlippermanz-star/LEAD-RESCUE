@@ -6,11 +6,14 @@ import { loginAction, startDemoAction } from "../auth-actions";
 
 export const metadata = { title: "Log in" };
 
-export default function Login() {
+export default async function Login({ searchParams }: { searchParams: Promise<{ next?: string; email?: string }> }) {
+  const sp = await searchParams;
+  const next = /^\/invite\/[a-f0-9]{64}$/.test(sp.next ?? "") ? sp.next! : null;
   return (
-    <AuthShell title="Welcome back" subtitle="Log in to your LeadRescue workspace." footer={<>New here? <Link href="/signup" className="text-fg hover:underline">Create an account</Link></>}>
+    <AuthShell title="Welcome back" subtitle="Log in to your LeadRescue workspace." footer={<>New here? <Link href={next ? `/signup?next=${encodeURIComponent(next)}${sp.email ? `&email=${encodeURIComponent(sp.email)}` : ""}` : "/signup"} className="text-fg hover:underline">Create an account</Link></>}>
       <ActionForm action={loginAction} className="space-y-3">
-        <Field label="Email"><Input name="email" type="email" autoComplete="email" required /></Field>
+        {next && <input type="hidden" name="next" value={next} />}
+        <Field label="Email"><Input name="email" type="email" autoComplete="email" required defaultValue={sp.email?.slice(0, 200)} /></Field>
         <Field label="Password"><Input name="password" type="password" autoComplete="current-password" required /></Field>
         <Submit variant="primary" className="w-full" pendingText="Logging in…">Log in</Submit>
       </ActionForm>

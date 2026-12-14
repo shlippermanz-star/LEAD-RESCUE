@@ -8,18 +8,19 @@ import { createBusinessForUser } from "@/lib/data/business";
 import { createDemoWorkspace } from "@/lib/demo/seed";
 import { rateLimit } from "@/lib/rate-limit";
 import type { ActionState } from "./app/actions";
+import { safeNext } from "@/lib/team/invitations";
 
 export async function loginAction(_: ActionState, form: FormData): Promise<ActionState> {
   const r = await signIn({ email: String(form.get("email") ?? ""), password: String(form.get("password") ?? "") });
   if (!r.ok) return { error: r.error };
-  redirect("/app");
+  redirect(safeNext(form.get("next")) ?? "/app");
 }
 
 export async function signupAction(_: ActionState, form: FormData): Promise<ActionState> {
   const r = await signUp({ email: String(form.get("email") ?? ""), password: String(form.get("password") ?? "") });
   if (!r.ok) return { error: r.error };
   if (!(await getCurrentUser())) return { ok: true, message: "Check your inbox to confirm your email, then log in." };
-  redirect("/onboarding");
+  redirect(safeNext(form.get("next")) ?? "/onboarding");
 }
 
 export async function logoutAction() {

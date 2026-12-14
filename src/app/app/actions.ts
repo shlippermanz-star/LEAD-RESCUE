@@ -12,6 +12,7 @@ import { DEMO_REPLIES, DEMO_SCENARIOS } from "@/lib/demo/seed";
 import { LEAD_STATUSES, type Hours } from "@/lib/types";
 import { rateLimit } from "@/lib/rate-limit";
 import { serviceInSentence } from "@/lib/format";
+import { createInvitation, removeMember, revokeInvitation } from "@/lib/team/invitations";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 
@@ -396,5 +397,33 @@ export async function saveAgentAction(_: ActionState, form: FormData): Promise<A
       await audit(db, { business_id: business.id, actor_id: user.id, actor_type: "user", action: wantsAuto && !settings.auto_send_enabled ? "agent.autosend_authorized" : "agent.settings_updated", entity_type: "agent", entity_id: business.id });
     });
     return "Agent settings saved.";
+  });
+}
+
+/* ---------------- team ---------------- */
+
+export async function inviteTeammateAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    if (business.is_demo) throw new Error("Invitations are disabled in the demo workspace.");
+    if (!(await rateLimit(`invite:${user.id}`, 20, 3600))) throw new Error("Too many invitations. Try again later.");
+    const { email } = await createInvitation(user.id, business.id, { email: form.get("email"), role: form.get("role") });
+    return `Invitation created for ${email}. Copy the link below and send it to them.`;
+  });
+}
+
+export async function revokeInvitationAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    await revokeInvitation(user.id, business.id, uuid.parse(form.get("invitationId")));
+    return "Invitation cancelled.";
+  });
+}
+
+export async function removeTeammateAction(_: ActionState, form: FormData): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    await removeMember(user.id, business.id, uuid.parse(form.get("userId")));
+    return "Teammate removed.";
   });
 }

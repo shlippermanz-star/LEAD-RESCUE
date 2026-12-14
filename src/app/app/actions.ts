@@ -14,6 +14,7 @@ import { LEAD_STATUSES, type Hours } from "@/lib/types";
 import { rateLimit } from "@/lib/rate-limit";
 import { serviceInSentence } from "@/lib/format";
 import { createInvitation, removeMember, revokeInvitation, roleIn } from "@/lib/team/invitations";
+import { sendInvitationEmail } from "@/lib/team/invite-email";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 
@@ -501,8 +502,11 @@ export async function inviteTeammateAction(_: ActionState, form: FormData): Prom
     const { user, business } = await requireWorkspace();
     if (business.is_demo) throw new Error("Invitations are disabled in the demo workspace.");
     if (!(await rateLimit(`invite:${user.id}`, 20, 3600))) throw new Error("Too many invitations. Try again later.");
-    const { email } = await createInvitation(user.id, business.id, { email: form.get("email"), role: form.get("role") });
-    return `Invitation created for ${email}. Copy the link below and send it to them.`;
+    const { email, token, role } = await createInvitation(user.id, business.id, { email: form.get("email"), role: form.get("role") });
+    const sent = await sendInvitationEmail({ to: email, token, businessName: business.name, role, isDemo: business.is_demo });
+    if (sent.sent) return `Invitation emailed to ${email}. You can also copy the link below.`;
+    if (sent.reason === "send_failed") return `Invitation created for ${email}, but the email could not be sent. Copy the link below and send it to them.`;
+    return `Invitation created for ${email}. Email sending isn't set up, so copy the link below and send it to them.`;
   });
 }
 

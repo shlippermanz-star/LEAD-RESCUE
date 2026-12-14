@@ -106,6 +106,13 @@ it through Resend when `EMAIL_MODE=live`, `RESEND_API_KEY`, `EMAIL_FROM` and `AP
 local development with no email provider, the link is printed in the terminal running `npm run dev`.
 The page never reveals whether an email has an account.
 
+## Team invitations
+
+Settings → Team → "Create invite link". When `EMAIL_MODE=live`, `RESEND_API_KEY`, `EMAIL_FROM` and
+`APP_URL` are set (and the address passes `EMAIL_ALLOWLIST`), the invite is emailed automatically.
+Otherwise the screen says so plainly and you copy the link yourself. Links expire after 7 days and
+work once, only for the invited email address.
+
 ## Email compliance (CASL, Canada)
 
 Every customer email gets a footer added at send time (the AI never writes it): business name,

@@ -28,12 +28,16 @@ export function deliveryDecision(business: Pick<Business, "is_demo">, lead: Pick
   if (process.env.EMAIL_MODE !== "live") return { live: false, reason: "EMAIL_MODE is not 'live' — email simulated." };
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return { live: false, reason: "Email provider not configured — email simulated." };
   if (!lead.email) return { live: false, reason: "Lead has no email address." };
-  const allow = (process.env.EMAIL_ALLOWLIST ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  if (allow.length) {
-    const e = lead.email.toLowerCase();
-    if (!allow.some((a) => e === a || e.endsWith(a.startsWith("@") ? a : `@${a}`))) return { live: false, reason: "Recipient not in EMAIL_ALLOWLIST — email simulated." };
-  }
+  if (!recipientAllowed(lead.email)) return { live: false, reason: "Recipient not in EMAIL_ALLOWLIST — email simulated." };
   return { live: true, reason: "" };
+}
+
+/** EMAIL_ALLOWLIST (optional, comma-separated addresses or domains) limits who can ever receive real email. */
+export function recipientAllowed(email: string): boolean {
+  const allow = (process.env.EMAIL_ALLOWLIST ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (!allow.length) return true;
+  const e = email.toLowerCase();
+  return allow.some((a) => e === a || e.endsWith(a.startsWith("@") ? a : `@${a}`));
 }
 
 export function replyToAddress(lead: Pick<Lead, "reply_token">): string {

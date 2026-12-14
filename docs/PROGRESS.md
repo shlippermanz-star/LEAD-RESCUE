@@ -19,7 +19,7 @@ checklist, private calendar feed (.ics), mobile lead cards, exactly-once email s
 
 ## Tests (last run)
 
-- `npm test`: **151/151 pass** on PGlite; also 151/151 against real Postgres 16
+- `npm test`: **154/154 pass** on PGlite; also 154/154 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
 - `npm run e2e` (app on port 3100): **34/34 browser checks pass**.
 - `npm run typecheck` and `next build` clean.
@@ -31,13 +31,13 @@ checklist, private calendar feed (.ics), mobile lead cards, exactly-once email s
 
 ## Known limitations
 
-- Email only (no SMS). Team invites work by copyable link (invite emails are not sent automatically yet).
-- Members and admins can do everything in the workspace except team management; finer permissions are not built.
+- Email only (no SMS). Team invites are emailed automatically when live email is configured; otherwise the owner copies the link.
+- Roles: owner/admin manage settings, auto-send, deletes, team and lifting the emergency stop; members work leads. Finer permissions are not built.
 - Local PGlite database handles one connection at a time (fine for dev, use Supabase in production).
 - Demo uses the simulated agent by default.
 
 ## Next ideas (in priority order)
 
 1. Lead detail and inbox visual polish to match the new dashboard.
-2. SMS via Twilio; two-way Google Calendar sync (one-way .ics feed exists); email the invite link automatically.
+2. SMS via Twilio; two-way Google Calendar sync (one-way .ics feed exists).
 3. More tests: guardrail edge cases, inbound route, rate-limit, API routes.

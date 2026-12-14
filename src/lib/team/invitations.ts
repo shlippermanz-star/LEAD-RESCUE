@@ -13,7 +13,7 @@ export async function roleIn(userId: string, businessId: string): Promise<Role |
 const inviteSchema = z.object({ email: z.string().trim().toLowerCase().email("Enter a valid email").max(200), role: z.enum(["admin", "member"]).default("member") });
 
 /** Owner/admin only. Returns the private token used in the invite link. */
-export async function createInvitation(userId: string, businessId: string, raw: { email: unknown; role: unknown }): Promise<{ token: string; email: string }> {
+export async function createInvitation(userId: string, businessId: string, raw: { email: unknown; role: unknown }): Promise<{ token: string; email: string; role: string }> {
   const role = await roleIn(userId, businessId);
   if (role !== "owner" && role !== "admin") throw new Error("Only owners and admins can invite teammates.");
   const p = inviteSchema.parse({ email: raw.email, role: raw.role || undefined });
@@ -26,7 +26,7 @@ export async function createInvitation(userId: string, businessId: string, raw: 
     await db.query(`update invitations set revoked_at = now() where business_id = $1 and lower(email) = $2 and accepted_at is null and revoked_at is null`, [businessId, p.email]);
     const inv = (await db.query<{ token: string }>(`insert into invitations(business_id, email, role, invited_by) values ($1,$2,$3,$4) returning token`, [businessId, p.email, p.role, userId]))[0];
     await audit(db, { business_id: businessId, actor_id: userId, actor_type: "user", action: "team.invited", entity_type: "invitation", meta: { role: p.role } });
-    return { token: inv.token, email: p.email };
+    return { token: inv.token, email: p.email, role: p.role };
   });
 }
 

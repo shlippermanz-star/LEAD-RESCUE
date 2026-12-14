@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/lib/auth";
+import { currentBusinessId, getCurrentUser } from "@/lib/auth";
 import { asUser } from "@/lib/db/client";
 import { toCsv } from "@/lib/csv";
 import { STATUS_LABEL, type LeadStatus } from "@/lib/types";
@@ -11,10 +11,13 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return new Response("Unauthorized", { status: 401 });
   if (!(await rateLimit(`export:${user.id}`, 20, 3600))) return new Response("Too many exports, try again later", { status: 429 });
+  const businessId = await currentBusinessId(user.id);
+  if (!businessId) return new Response("No workspace", { status: 404 });
   const rows = await asUser(user.id, (db) =>
     db.query<Record<string, unknown> & { status: LeadStatus }>(
       `select created_at, name, email, phone, service_requested, status, urgency, priority_score, source, estimated_value_cents, won_value_cents, followup_count, recovered, opted_out, ai_summary, next_action, inquiry
-       from leads order by created_at desc limit 10000`,
+       from leads where business_id = $1 order by created_at desc limit 10000`,
+      [businessId],
     ),
   );
   const csv = toCsv(

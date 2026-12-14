@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FlaskConical, OctagonAlert } from "lucide-react";
-import { requireWorkspace } from "@/lib/auth";
+import { listWorkspaces, requireWorkspace } from "@/lib/auth";
 import { asUser } from "@/lib/db/client";
 import { Sidebar } from "@/components/nav";
 import { Topbar } from "@/components/topbar";
@@ -30,13 +30,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       )
     ).map((n) => ({ ...n, created_at: new Date(n.created_at).toISOString() })),
   }));
+  const workspaces = (await listWorkspaces(user.id)).map((w) => ({ id: w.id, name: w.name, role: w.role }));
   const agentState = settings.emergency_stop ? "stopped" : settings.agent_paused ? "paused" : "running";
   return (
     <div className="min-h-dvh">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-fg focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-bg">Skip to content</a>
       <Sidebar business={business.name} counts={counts} isDemo={business.is_demo} agentState={agentState} queued={counts.queued} nextRun={counts.next_run} />
       <div className="lg:pl-60">
-        <Topbar email={user.email} agentState={agentState} notifications={notifications} isDemo={business.is_demo} queued={counts.queued} />
+        <Topbar email={user.email} agentState={agentState} notifications={notifications} isDemo={business.is_demo} queued={counts.queued} workspaces={workspaces} currentWorkspace={business.id} />
         {business.is_demo && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-violet/20 bg-violet/[0.06] px-4 py-2 text-[12px] text-violet lg:px-8">
             <FlaskConical className="size-3.5" />

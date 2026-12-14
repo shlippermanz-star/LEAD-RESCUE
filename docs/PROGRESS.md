@@ -13,13 +13,15 @@ checklist, private calendar feed (.ics), mobile lead cards, exactly-once email s
   emergency stop, demo sandbox, pricing + Stripe checkout, public inquiry form, settings.
 - Lead page: private team notes (RLS: members add as themselves; authors or admins delete; never
   read by the AI) and an audited "Edit contact details" form. Migration 0007.
+- People on several teams switch from the account menu (cookie re-checked against memberships on
+  every request). Every action, the lead page, search and CSV export are locked to the team on screen.
 - UI: premium dark design. Dashboard has greeting chips, KPI tiles, agent briefing, pipeline funnel,
   live activity feed, 7/30/90-day range toggle. Topbar has ⌘K command palette, agent status pill,
   notifications and account menu. Pages auto-refresh every 20 s while visible.
 
 ## Tests (last run)
 
-- `npm test`: **157/157 pass** on PGlite; also 157/157 against real Postgres 16
+- `npm test`: **161/161 pass** on PGlite; also 161/161 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
 - `npm run e2e` (app on port 3100): **34/34 browser checks pass**.
 - `npm run typecheck` and `next build` clean.

@@ -112,21 +112,40 @@ export interface Workspace {
 }
 
 /** Loads the signed-in user's business THROUGH RLS (as the user, not the service role). */
-export async function requireWorkspace(): Promise<Workspace> {
+/** Remembers which team a person on several teams is working in. Always re-checked against memberships. */
+export const WORKSPACE_COOKIE = "lr_ws";
+
+export interface WorkspaceOption { id: string; name: string; role: string; is_demo: boolean }
+
+/** Every business the user belongs to, oldest first. Cached per request. */
+export const listWorkspaces = cache(async (userId: string): Promise<WorkspaceOption[]> =>
+  asUser(userId, (db) => db.query<WorkspaceOption>(
+    `select b.id, b.name, m.role, b.is_demo from businesses b join memberships m on m.business_id = b.id where m.user_id = $1 order by b.created_at, b.id`, [userId])),
+);
+
+/** The workspace this request acts on: the one picked in the switcher if still a member, else the oldest. */
+export async function currentBusinessId(userId: string): Promise<string | null> {
+  const all = await listWorkspaces(userId);
+  const picked = (await cookies()).get(WORKSPACE_COOKIE)?.value;
+  return (all.find((w) => w.id === picked) ?? all[0])?.id ?? null;
+}
+
+export const requireWorkspace = cache(async (): Promise<Workspace> => {
   const user = await requireUser();
-  const ws = await asUser(user.id, async (db) => {
-    const business = (await db.query<Business>(`select b.* from businesses b join memberships m on m.business_id = b.id where m.user_id = $1 order by b.created_at limit 1`, [user.id]))[0];
+  const businessId = await currentBusinessId(user.id);
+  const ws = businessId ? await asUser(user.id, async (db) => {
+    const business = (await db.query<Business>(`select * from businesses where id = $1`, [businessId]))[0];
     if (!business) return null;
     const settings = (await db.query<AgentSettings>(`select * from agent_settings where business_id = $1`, [business.id]))[0];
     return { business, settings };
-  });
+  }) : null;
   if (!ws) {
     // Demo sandboxes are deleted after 24h; their cookie may outlive them.
     if (user.demo) redirect("/auth/demo-expired"); // route handler clears the cookie
     redirect("/onboarding");
   }
   return { user, ...ws };
-}
+});
 
 /** Change password after re-checking the current one. Keeps THIS device signed in; every other session ends. */
 export async function changePassword(user: CurrentUser, current: string, next: string): Promise<void> {

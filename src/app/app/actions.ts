@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isValidTimeZone, validateHours } from "@/lib/hours";
-import { requireWorkspace } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { WORKSPACE_COOKIE, listWorkspaces, requireUser, requireWorkspace } from "@/lib/auth";
+import { cookieOptions } from "@/lib/auth/session";
 import { asService, asUser } from "@/lib/db/client";
 import { audit, logEvent } from "@/lib/data/repo";
 import { approveMessage, confirmAppointment, deliverMessage, ingestLead, previewAgent, recordInboundReply, rejectMessage, tick } from "@/lib/agent/engine";
@@ -20,9 +22,13 @@ export type ActionState = { ok?: boolean; error?: string; message?: string } | u
 
 const uuid = z.string().uuid();
 
-/** Confirms (through RLS, as the user) that a row belongs to the user's business. */
-async function owns(userId: string, table: "leads" | "messages" | "appointments", id: string) {
-  const rows = await asUser(userId, (db) => db.query<{ business_id: string }>(`select business_id from ${table} where id = $1`, [id]));
+/**
+ * Confirms (through RLS, as the user) that a row belongs to the workspace the user is working in.
+ * Someone on two teams must never act on team B's data while their screen shows team A
+ * (their role, demo status and settings all come from the current workspace).
+ */
+async function owns(userId: string, table: "leads" | "messages" | "appointments" | "jobs" | "lead_notes", id: string, businessId: string) {
+  const rows = await asUser(userId, (db) => db.query<{ business_id: string }>(`select business_id from ${table} where id = $1 and business_id = $2`, [id, businessId]));
   if (!rows[0]) throw new Error("Not found");
   return rows[0].business_id;
 }
@@ -59,7 +65,7 @@ export async function approveMessageAction(_: ActionState, form: FormData): Prom
   return guard(async () => {
     const { user, business } = await requireWorkspace();
     const id = uuid.parse(form.get("messageId"));
-    await owns(user.id, "messages", id);
+    await owns(user.id, "messages", id, business.id);
     const body = z.string().max(10000).optional().parse(form.get("body") ?? undefined);
     const subject = z.string().max(300).optional().parse(form.get("subject") ?? undefined);
     await approveMessage(id, user.id, { body, subject });
@@ -71,9 +77,9 @@ export async function approveMessageAction(_: ActionState, form: FormData): Prom
 
 export async function rejectMessageAction(_: ActionState, form: FormData): Promise<ActionState> {
   return guard(async () => {
-    const { user } = await requireWorkspace();
+    const { user, business } = await requireWorkspace();
     const id = uuid.parse(form.get("messageId"));
-    await owns(user.id, "messages", id);
+    await owns(user.id, "messages", id, business.id);
     await rejectMessage(id, user.id);
     return "Draft discarded.";
   });
@@ -83,7 +89,7 @@ export async function sendManualMessageAction(_: ActionState, form: FormData): P
   return guard(async () => {
     const { user, business } = await requireWorkspace();
     const leadId = uuid.parse(form.get("leadId"));
-    await owns(user.id, "leads", leadId);
+    await owns(user.id, "leads", leadId, business.id);
     const body = z.string().trim().min(2).max(10000).parse(form.get("body"));
     const id = await asService(async (db) => {
       const lead = (await db.query<{ name: string; service_requested: string; opted_out: boolean }>(`select name, service_requested, opted_out from leads where id = $1`, [leadId]))[0];
@@ -128,8 +134,9 @@ export async function createLeadAction(_: ActionState, form: FormData): Promise<
 
 export async function updateLeadStatusAction(_: ActionState, form: FormData): Promise<ActionState> {
   return guard(async () => {
-    const { user } = await requireWorkspace();
+    const { user, business } = await requireWorkspace();
     const id = uuid.parse(form.get("leadId"));
+    await owns(user.id, "leads", id, business.id);
     const status = z.enum(LEAD_STATUSES).parse(form.get("status"));
     const wonValue = form.get("wonValue") ? Math.round(z.coerce.number().min(0).max(10_000_000).parse(form.get("wonValue")) * 100) : null;
     const lostReason = z.string().max(200).optional().parse(form.get("lostReason") ?? undefined);
@@ -165,8 +172,9 @@ const leadDetailsSchema = z.object({
 /** Fix a typo in a lead's contact details. Any team member can do this; every change is audited. */
 export async function updateLeadDetailsAction(_: ActionState, form: FormData): Promise<ActionState> {
   return guard(async () => {
-    const { user } = await requireWorkspace();
+    const { user, business } = await requireWorkspace();
     const id = uuid.parse(form.get("leadId"));
+    await owns(user.id, "leads", id, business.id);
     const d = leadDetailsSchema.parse(Object.fromEntries(form));
     await asUser(user.id, async (db) => {
       const before = (await db.query<{ business_id: string; name: string; email: string; phone: string; service: string }>(
@@ -185,11 +193,11 @@ export async function updateLeadDetailsAction(_: ActionState, form: FormData): P
 /** Private team note: never sent to the customer and never shown to the AI. */
 export async function addLeadNoteAction(_: ActionState, form: FormData): Promise<ActionState> {
   return guard(async () => {
-    const { user } = await requireWorkspace();
+    const { user, business } = await requireWorkspace();
     const id = uuid.parse(form.get("leadId"));
     const body = z.string().trim().min(1, "Write a note first").max(2000, "Notes can be up to 2,000 characters").parse(form.get("body") ?? "");
     if (!(await rateLimit(`note:${user.id}`, 120, 3600))) throw new Error("Too many notes in a short time. Try again soon.");
-    const businessId = await owns(user.id, "leads", id);
+    const businessId = await owns(user.id, "leads", id, business.id);
     await asUser(user.id, (db) => db.query(`insert into lead_notes (business_id, lead_id, author_id, body) values ($1, $2, $3, $4)`, [businessId, id, user.id, body]));
     return "Note added.";
   });
@@ -197,8 +205,9 @@ export async function addLeadNoteAction(_: ActionState, form: FormData): Promise
 
 export async function deleteLeadNoteAction(_: ActionState, form: FormData): Promise<ActionState> {
   return guard(async () => {
-    const { user } = await requireWorkspace();
+    const { user, business } = await requireWorkspace();
     const id = uuid.parse(form.get("noteId"));
+    await owns(user.id, "lead_notes", id, business.id);
     const r = await asUser(user.id, (db) => db.query(`delete from lead_notes where id = $1 returning id`, [id]));
     if (!r[0]) throw new Error("You can only delete your own notes (owners and admins can delete any).");
     return "Note deleted.";
@@ -207,8 +216,9 @@ export async function deleteLeadNoteAction(_: ActionState, form: FormData): Prom
 
 export async function resolveHumanAction(_: ActionState, form: FormData): Promise<ActionState> {
   return guard(async () => {
-    const { user } = await requireWorkspace();
+    const { user, business } = await requireWorkspace();
     const id = uuid.parse(form.get("leadId"));
+    await owns(user.id, "leads", id, business.id);
     await asUser(user.id, (db) => db.query(`update leads set needs_human = false, human_reason = '' where id = $1`, [id]));
     return "Marked as handled.";
   });
@@ -218,6 +228,7 @@ export async function deleteLeadAction(form: FormData) {
   const { user, business } = await requireWorkspace();
   await requireAdmin(user.id, business.id, "delete leads");
   const id = uuid.parse(form.get("leadId"));
+  await owns(user.id, "leads", id, business.id);
   await asUser(user.id, async (db) => {
     const r = await db.query<{ business_id: string }>(`delete from leads where id = $1 returning business_id`, [id]);
     if (r[0]) await audit(db, { business_id: r[0].business_id, actor_id: user.id, actor_type: "user", action: "lead.deleted", entity_type: "lead", entity_id: id });
@@ -232,7 +243,7 @@ export async function confirmAppointmentAction(_: ActionState, form: FormData): 
   return guard(async () => {
     const { user, business } = await requireWorkspace();
     const id = uuid.parse(form.get("appointmentId"));
-    await owns(user.id, "appointments", id);
+    await owns(user.id, "appointments", id, business.id);
     await confirmAppointment(id, user.id);
     await tick({ businessId: business.id });
     return "Appointment confirmed. A confirmation email was drafted for your approval.";
@@ -241,8 +252,9 @@ export async function confirmAppointmentAction(_: ActionState, form: FormData): 
 
 export async function updateAppointmentAction(_: ActionState, form: FormData): Promise<ActionState> {
   return guard(async () => {
-    const { user } = await requireWorkspace();
+    const { user, business } = await requireWorkspace();
     const id = uuid.parse(form.get("appointmentId"));
+    await owns(user.id, "appointments", id, business.id);
     const status = z.enum(["cancelled", "completed"]).parse(form.get("status"));
     // Allowed transitions: held/confirmed -> cancelled; confirmed -> completed.
     const from = status === "completed" ? ["confirmed"] : ["held", "confirmed"];
@@ -333,8 +345,7 @@ export async function retryJobAction(_: ActionState, form: FormData): Promise<Ac
   return guard(async () => {
     const { user, business } = await requireWorkspace();
     const id = uuid.parse(form.get("jobId"));
-    const ok = await asUser(user.id, (db) => db.query(`select 1 from jobs where id = $1`, [id]));
-    if (!ok.length) throw new Error("Not found");
+    await owns(user.id, "jobs", id, business.id);
     await asService((db) => db.query(`update jobs set status = 'queued', attempts = 0, run_at = now(), finished_at = null where id = $1 and status = 'failed'`, [id]));
     await tick({ businessId: business.id });
     return "Retry queued.";
@@ -370,7 +381,7 @@ export async function demoReplyAction(_: ActionState, form: FormData): Promise<A
     const { user, business } = await requireWorkspace();
     if (!business.is_demo) throw new Error("Simulated replies are only available in demo workspaces.");
     const leadId = uuid.parse(form.get("leadId"));
-    await owns(user.id, "leads", leadId);
+    await owns(user.id, "leads", leadId, business.id);
     const preset = DEMO_REPLIES.find((r) => r.id === form.get("preset"));
     const body = (String(form.get("body") ?? "").trim() || preset?.body || "").slice(0, 2000);
     if (!body) throw new Error("Type a reply or pick a preset.");
@@ -591,4 +602,16 @@ export async function deleteWorkspaceAction(_: ActionState, form: FormData): Pro
     return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
   }
   redirect(user.demo ? "/auth/demo-expired" : "/onboarding");
+}
+
+/* ---------------- workspaces ---------------- */
+
+/** Switch between teams the user belongs to. The choice is re-checked against memberships on every request. */
+export async function switchWorkspaceAction(form: FormData) {
+  const user = await requireUser();
+  const id = uuid.parse(form.get("businessId"));
+  if (!(await listWorkspaces(user.id)).some((w) => w.id === id)) throw new Error("Not found");
+  (await cookies()).set(WORKSPACE_COOKIE, id, cookieOptions);
+  refresh();
+  redirect("/app");
 }

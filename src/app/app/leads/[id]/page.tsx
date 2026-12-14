@@ -28,7 +28,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   const role = await roleIn(user.id, business.id);
   const isAdmin = role === "owner" || role === "admin";
   const data = await asUser(user.id, async (db) => {
-    const lead = (await db.query<Lead>(`select * from leads where id = $1`, [id]))[0];
+    const lead = (await db.query<Lead>(`select * from leads where id = $1 and business_id = $2`, [id, business.id]))[0];
     if (!lead) return null;
     return {
       lead,

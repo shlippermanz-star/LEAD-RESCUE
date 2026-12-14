@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, ArrowRight, Bell, CalendarDays, CornerDownLeft, Inbox, KanbanSquare, LayoutDashboard, LogOut, Plus, Search, Settings, Users, FlaskConical } from "lucide-react";
+import { Activity, ArrowRight, Bell, CalendarDays, Check, CornerDownLeft, Inbox, KanbanSquare, LayoutDashboard, LogOut, Plus, Search, Settings, Users, FlaskConical } from "lucide-react";
 import { cn } from "./ui";
 import { logoutAction } from "@/app/auth-actions";
+import { switchWorkspaceAction } from "@/app/app/actions";
 
 type Notif = { id: string; title: string; lead_id: string | null; created_at: string };
 
@@ -26,7 +27,9 @@ function ago(d: string) {
   return m < 60 ? `${Math.max(1, m)}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
 }
 
-export function Topbar({ email, agentState, notifications, isDemo, queued }: { email: string; agentState: "running" | "paused" | "stopped"; notifications: Notif[]; isDemo: boolean; queued: number }) {
+type WorkspaceItem = { id: string; name: string; role: string };
+
+export function Topbar({ email, agentState, notifications, isDemo, queued, workspaces = [], currentWorkspace }: { email: string; agentState: "running" | "paused" | "stopped"; notifications: Notif[]; isDemo: boolean; queued: number; workspaces?: WorkspaceItem[]; currentWorkspace?: string }) {
   const [open, setOpen] = useState(false);
   const [bell, setBell] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -93,6 +96,21 @@ export function Topbar({ email, agentState, notifications, isDemo, queued }: { e
                   <div className="text-faint">Signed in as</div>
                   <div className="truncate font-medium">{isDemo ? "Demo visitor" : email}</div>
                 </div>
+                {workspaces.length > 1 && (
+                  <div className="border-b border-line py-1">
+                    <div className="px-3 pb-1 pt-1.5 text-[11px] uppercase tracking-wide text-faint">Teams</div>
+                    {workspaces.map((w) => (
+                      <form key={w.id} action={switchWorkspaceAction}>
+                        <input type="hidden" name="businessId" value={w.id} />
+                        <button disabled={w.id === currentWorkspace} aria-current={w.id === currentWorkspace ? "true" : undefined} aria-label={w.id === currentWorkspace ? `${w.name} (current team)` : `Switch to ${w.name}`}
+                          className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-muted hover:bg-hover hover:text-fg disabled:cursor-default disabled:text-fg disabled:hover:bg-transparent">
+                          <span className="min-w-0 flex-1 truncate">{w.name}</span>
+                          {w.id === currentWorkspace ? <Check className="size-3.5 text-accent" aria-hidden /> : <span className="text-[11px] capitalize text-faint">{w.role}</span>}
+                        </button>
+                      </form>
+                    ))}
+                  </div>
+                )}
                 <Link href="/app/settings" onClick={() => setMenu(false)} className="flex items-center gap-2 px-3 py-2 text-[13px] text-muted hover:bg-hover hover:text-fg"><Settings className="size-4" /> Settings</Link>
                 <form action={logoutAction}>
                   <button className="flex w-full items-center gap-2 px-3 py-2 text-[13px] text-muted hover:bg-hover hover:text-fg"><LogOut className="size-4" /> {isDemo ? "Leave demo" : "Log out"}</button>

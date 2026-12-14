@@ -5,6 +5,7 @@ import { recordInboundReply, tick } from "@/lib/agent/engine";
 import { tokenFromAddress } from "@/lib/email/provider";
 import { logEvent } from "@/lib/data/repo";
 import { safeEqual } from "@/lib/security";
+import { stripQuotedReply } from "@/lib/email/reply";
 
 /**
  * Inbound email webhook (customer replies).
@@ -19,18 +20,6 @@ const schema = z.object({
   text: z.string().max(50_000),
   messageId: z.string().max(400),
 });
-
-function stripQuoted(text: string): string {
-  // Keep only the new part of the reply (drop "On ... wrote:" and > quoted lines)
-  const lines = text.split(/\r?\n/);
-  const out: string[] = [];
-  for (const l of lines) {
-    if (/^On .+wrote:\s*$/.test(l) || /^-{2,}\s*Original Message/i.test(l) || /^From: /.test(l)) break;
-    if (l.startsWith(">")) continue;
-    out.push(l);
-  }
-  return out.join("\n").trim() || text.trim();
-}
 
 export async function POST(req: Request) {
   if (!process.env.INBOUND_EMAIL_SECRET) return NextResponse.json({ error: "Inbound email not configured" }, { status: 503 });
@@ -57,7 +46,7 @@ export async function POST(req: Request) {
   if ("duplicate" in result) return NextResponse.json({ ok: true, duplicate: true });
   if (!("lead" in result) || !result.lead) return NextResponse.json({ ok: true, ignored: true });
   try {
-    await recordInboundReply({ leadId: result.lead.id, body: stripQuoted(p.text), subject: p.subject, providerMessageId: p.messageId });
+    await recordInboundReply({ leadId: result.lead.id, body: stripQuotedReply(p.text), subject: p.subject, providerMessageId: p.messageId });
   } catch (err) {
     // Release the dedup marker so the provider's retry is processed instead of silently dropped.
     await asService((db) => db.query(`delete from processed_webhooks where id = $1`, [`email:${p.messageId}`])).catch(() => undefined);

@@ -65,10 +65,7 @@ export function Sidebar({ business, counts, isDemo, agentState, queued, nextRun 
       <div className="mt-auto flex flex-col gap-0.5 px-2 pb-3">
         <AgentCard state={agentState} queued={queued} nextRun={nextRun} approvals={counts.approvals} />
         {NAV2.map(item)}
-        <a href="mailto:support@leadrescue.invalid" className="flex h-8 items-center gap-2.5 rounded-md px-2 text-[13px] text-muted hover:bg-raised/60 hover:text-fg">
-          <LifeBuoy className="size-4 text-faint" />
-          Help
-        </a>
+        {item({ href: "/app/help", label: "Help", icon: LifeBuoy })}
       </div>
     </div>
   );

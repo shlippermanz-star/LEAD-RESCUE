@@ -1,3 +1,4 @@
+import { serviceInSentence } from "@/lib/format";
 import crypto from "node:crypto";
 import type { Db } from "../db/client";
 import { asService } from "../db/client";
@@ -373,7 +374,7 @@ async function insertDemoData(db: Db, b: Business) {
         await db.query(
           `insert into messages(business_id, lead_id, direction, kind, status, subject, body, ai_generated, ai_mode, error, sent_at, created_at)
            values ($1,$2,'outbound',$3,'simulated',$4,$5,true,'demo',$6,$7,$7)`,
-          [b.id, lead.id, kind ?? "reply", `Re: your ${d.service.toLowerCase()} request`, body, "Demo data — email simulated, nothing was sent.", when],
+          [b.id, lead.id, kind ?? "reply", `Re: your ${serviceInSentence(d.service)} request`, body, "Demo data — email simulated, nothing was sent.", when],
         );
         await ev("message.simulated", "success", `Email to ${d.name} recorded (simulated — not actually sent)`, when);
       }
@@ -384,7 +385,7 @@ async function insertDemoData(db: Db, b: Business) {
         await db.query<{ id: string }>(
           `insert into messages(business_id, lead_id, direction, kind, status, subject, body, ai_generated, ai_mode, guardrail_flags, created_at)
            values ($1,$2,'outbound',$3,'pending_approval',$4,$5,true,'demo',$6,$7) returning id`,
-          [b.id, lead.id, d.pending.kind, `Your ${d.service.toLowerCase()} request with Northside`, d.pending.body, JSON.stringify(d.pending.flags ?? []), at(1)],
+          [b.id, lead.id, d.pending.kind, `Your ${serviceInSentence(d.service)} request with Northside`, d.pending.body, JSON.stringify(d.pending.flags ?? []), at(1)],
         )
       )[0];
       if (d.pending.flags?.length) await ev("guardrail.flagged", "warning", `Draft held: ${d.pending.flags.map((f) => f.code.replace(/_/g, " ")).join(", ")}`, at(1), { messageId: m.id });

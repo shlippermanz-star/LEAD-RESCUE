@@ -46,3 +46,8 @@ export const SOURCE_LABEL: Record<string, string> = {
   demo: "Demo simulator",
 };
 export const sourceLabel = (s: string) => SOURCE_LABEL[s] ?? s.replace(/_/g, " ");
+
+/** Lower-case a service name for use mid-sentence, keeping acronyms like AC or HVAC. */
+export function serviceInSentence(s: string): string {
+  return s.split(/(\s+)/).map((w) => (/^[A-Z]{2,}$/.test(w) ? w : w.toLowerCase())).join("");
+}

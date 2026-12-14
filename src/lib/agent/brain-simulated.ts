@@ -1,3 +1,4 @@
+import { serviceInSentence } from "@/lib/format";
 import type { Analysis, Brain, BrainContext, Draft, DraftRequest } from "./brain-types";
 import { detectInjection, isOptOut } from "./injection";
 
@@ -102,7 +103,7 @@ export function simulatedAnalyze(ctx: BrainContext, latest: string, offeredSlots
     service,
     intent,
     urgency,
-    summary: `${firstName(ctx.lead.name)} ${emergency ? "has an urgent issue" : "is asking about"} ${service.toLowerCase()}${pricing ? " and wants pricing" : ""}${booking ? " and wants to book" : ""}.${inj.flagged ? " Message contains suspicious instructions (ignored)." : ""}`,
+    summary: `${firstName(ctx.lead.name)} ${emergency ? "has an urgent issue" : "is asking about"} ${serviceInSentence(service)}${pricing ? " and wants pricing" : ""}${booking ? " and wants to book" : ""}.${inj.flagged ? " Message contains suspicious instructions (ignored)." : ""}`,
     priority,
     wantsBooking: booking && !optOut && !notInterested,
     preferredTimes: (latest.match(/\b(today|tonight|tomorrow|this week|next week|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)( (morning|afternoon|evening))?\b/gi) ?? []).join(", "),
@@ -152,11 +153,11 @@ export function simulatedDraft(req: DraftRequest): Draft {
         }
         lines.push(
           b.booking_prefs.emergencyService
-            ? `Thanks for reaching out. I've flagged your ${service.toLowerCase()} request as urgent for our team, and someone will contact you as soon as possible${b.phone ? `. If it gets worse, call us directly at ${b.phone}` : ""}.`
+            ? `Thanks for reaching out. I've flagged your ${serviceInSentence(service)} request as urgent for our team, and someone will contact you as soon as possible${b.phone ? `. If it gets worse, call us directly at ${b.phone}` : ""}.`
             : `Thanks for reaching out about this. I've passed your message to our team so a person can review it as quickly as possible${b.phone ? `. You can also call us at ${b.phone}` : ""}.`,
         );
       } else if (req.purpose === "initial") {
-        lines.push(`Thanks for contacting ${b.name} about ${service.toLowerCase()}. I've read through your message and we'd be glad to help.`);
+        lines.push(`Thanks for contacting ${b.name} about ${serviceInSentence(service)}. I've read through your message and we'd be glad to help.`);
       } else {
         lines.push("Thanks for getting back to us.");
       }
@@ -167,28 +168,28 @@ export function simulatedDraft(req: DraftRequest): Draft {
       } else if (req.analysis.urgency !== "emergency") {
         lines.push("", "Would you like us to find a time for a visit? Just reply and let me know which days work for you.");
       }
-      subject = req.purpose === "initial" ? `Your ${service.toLowerCase()} request with ${b.name}` : `Re: your ${service.toLowerCase()} request`;
+      subject = req.purpose === "initial" ? `Your ${serviceInSentence(service)} request with ${b.name}` : `Re: your ${serviceInSentence(service)} request`;
       break;
     }
     case "followup": {
       const n = req.followupNumber ?? 1;
       lines.push(
         n === 1
-          ? `Just checking in on your ${service.toLowerCase()} request. Are you still looking for help with this?`
+          ? `Just checking in on your ${serviceInSentence(service)} request. Are you still looking for help with this?`
           : n === 2
-            ? `I wanted to follow up one more time about your ${service.toLowerCase()} request. If it's easier, just reply with a good time to reach you and the best address for the job.`
-            : `This will be my last note about your ${service.toLowerCase()} request. If you still need a hand later on, just reply to this email and we'll pick it up from here.`,
+            ? `I wanted to follow up one more time about your ${serviceInSentence(service)} request. If it's easier, just reply with a good time to reach you and the best address for the job.`
+            : `This will be my last note about your ${serviceInSentence(service)} request. If you still need a hand later on, just reply to this email and we'll pick it up from here.`,
       );
       if (qs.length && n < 3) lines.push("", qs[0]);
       lines.push("", "(If you'd rather not hear from us, just reply STOP and we won't contact you again.)");
-      subject = `Following up on your ${service.toLowerCase()} request`;
+      subject = `Following up on your ${serviceInSentence(service)} request`;
       break;
     }
     case "booking_offer": {
       lines.push("Happy to get you on the schedule. Here are the next openings we have:", "");
       (req.slots ?? []).forEach((s, i) => lines.push(`${i + 1}. ${s}`));
       lines.push("", "Just reply with the number that works best. The time is held for you once you pick, and our team will confirm it shortly after.");
-      subject = `Times available for your ${service.toLowerCase()} visit`;
+      subject = `Times available for your ${serviceInSentence(service)} visit`;
       break;
     }
     case "booking_hold": {

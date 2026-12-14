@@ -17,6 +17,8 @@ export type InquiryResult = { ok: true } | { ok: false; error: string; status: n
 /** Shared by the hosted form and the JSON API. Customer text is untrusted and handled as data. */
 export async function submitPublicInquiry(slug: string, raw: unknown, ip: string, source = "website"): Promise<InquiryResult> {
   if (!(await rateLimit(`inquiry:${ip}`, 8, 3600))) return { ok: false, error: "Too many submissions. Please call us instead.", status: 429 };
+  // Honeypot: bots fill the hidden field. Pretend success so they learn nothing, but store nothing.
+  if (raw && typeof raw === "object" && String((raw as Record<string, unknown>).website_url ?? "").length > 0) return { ok: true };
   const parsed = inquirySchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message, status: 400 };
   const biz = await asService(async (db) => (await db.query<{ id: string; is_demo: boolean }>(`select id, is_demo from businesses where slug = $1`, [slug.slice(0, 60)]))[0]);

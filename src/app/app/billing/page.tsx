@@ -19,6 +19,8 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
       <PageHeader title="Plan & billing" description="Manage your LeadRescue subscription." />
       {sp.status === "success" && <p className="mb-4 rounded-md border border-ok/30 bg-ok/10 px-3 py-2 text-[13px] text-ok">Checkout complete. Your plan updates as soon as Stripe confirms the payment.</p>}
       {sp.status === "cancelled" && <p className="mb-4 rounded-md border border-line bg-raised px-3 py-2 text-[13px] text-muted">Checkout cancelled. No charge was made.</p>}
+      {sp.status === "forbidden" && <p className="mb-4 rounded-md border border-warn/30 bg-warn/10 px-3 py-2 text-[13px] text-warn">Only the workspace owner or an admin can change the plan.</p>}
+      {sp.status === "unconfigured" && <p className="mb-4 rounded-md border border-line bg-raised px-3 py-2 text-[13px] text-muted">Online checkout is not set up yet (Stripe keys are missing). See docs/SETUP.md.</p>}
       <Card className="mb-6">
         <CardHeader title="Current plan" />
         <div className="flex flex-wrap items-center gap-6 p-4 text-[13px]">

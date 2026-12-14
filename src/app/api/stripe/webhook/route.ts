@@ -21,7 +21,7 @@ export async function POST(req: Request) {
       const cs = event.data.object as Stripe.Checkout.Session;
       const bid = cs.metadata?.business_id;
       if (bid) {
-        await db.query(`update subscriptions set plan = $2, status = 'active', stripe_customer_id = $3, stripe_subscription_id = $4, updated_at = now() where business_id = $1`, [bid, cs.metadata?.plan ?? "starter", String(cs.customer ?? ""), String(cs.subscription ?? "")]);
+        await db.query(`update subscriptions set plan = $2, status = 'active', stripe_customer_id = $3, stripe_subscription_id = $4, updated_at = now() where business_id = $1`, [bid, cs.metadata?.plan ?? "starter", typeof cs.customer === "string" ? cs.customer : cs.customer?.id ?? null, typeof cs.subscription === "string" ? cs.subscription : cs.subscription?.id ?? null]);
         await audit(db, { business_id: bid, actor_type: "system", action: "billing.checkout_completed", meta: { plan: cs.metadata?.plan } });
       }
     }

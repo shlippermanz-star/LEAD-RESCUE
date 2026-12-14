@@ -38,3 +38,15 @@ jobs:
           TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npx vitest run --no-file-parallelism
       - name: Production build
         run: npm run build
+      - name: Browser smoke test (27 checks, simulated AI and email)
+        run: |
+          PORT=3100 npx next start -p 3100 > /tmp/next.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3100/api/health >/dev/null && break; sleep 1; done
+          CHROME_PATH=$(which google-chrome || which google-chrome-stable) node e2e/smoke.mjs http://localhost:3100
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: e2e/screenshots
+          if-no-files-found: ignore

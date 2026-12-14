@@ -29,10 +29,17 @@ export interface SessionClaims {
   sub: string;
   email: string;
   demo?: boolean;
+  /** Fingerprint of the password hash at sign-in: changing the password signs out every session. */
+  pv?: string;
+}
+
+/** Short, non-reversible fingerprint of a password hash (never the hash itself) for the session cookie. */
+export function passwordVersion(encryptedPassword: string): string {
+  return crypto.createHash("sha256").update(`pv:${encryptedPassword}`).digest("base64url").slice(0, 16);
 }
 
 export async function signSession(c: SessionClaims): Promise<string> {
-  return new SignJWT({ email: c.email, demo: Boolean(c.demo) })
+  return new SignJWT({ email: c.email, demo: Boolean(c.demo), pv: c.pv ?? "" })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(c.sub)
     .setIssuedAt()
@@ -46,7 +53,7 @@ export async function verifySession(token: string | undefined): Promise<SessionC
   try {
     const { payload } = await jwtVerify(token, sessionSecret(), { issuer: "leadrescue", algorithms: ["HS256"] });
     if (typeof payload.sub !== "string") return null;
-    return { sub: payload.sub, email: String(payload.email ?? ""), demo: Boolean(payload.demo) };
+    return { sub: payload.sub, email: String(payload.email ?? ""), demo: Boolean(payload.demo), pv: String(payload.pv ?? "") };
   } catch {
     return null;
   }

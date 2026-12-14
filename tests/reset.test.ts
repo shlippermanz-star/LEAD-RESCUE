@@ -34,3 +34,14 @@ describe("password reset links (local auth)", () => {
     expect(await checkPasswordOrDummy("brand-new-password-456", await pw())).toBe(true);
   });
 });
+
+import { passwordVersion } from "@/lib/auth/session";
+describe("sessions are tied to the password", () => {
+  it("the password fingerprint changes when the password changes, and never contains the hash", async () => {
+    const a = await hashPassword("first-password-1");
+    const b = await hashPassword("second-password-2");
+    expect(passwordVersion(a)).not.toBe(passwordVersion(b));
+    expect(passwordVersion(a)).toHaveLength(16);
+    expect(a).not.toContain(passwordVersion(a));
+  });
+});

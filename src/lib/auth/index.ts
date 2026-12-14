@@ -1,9 +1,10 @@
 import "server-only";
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { asService, asUser } from "../db/client";
 import type { AgentSettings, Business } from "../types";
-import { SESSION_COOKIE, cookieOptions, signSession, verifySession } from "./session";
+import { SESSION_COOKIE, cookieOptions, passwordVersion, signSession, verifySession } from "./session";
 import { checkPasswordOrDummy, credentialsSchema, hashPassword } from "./password";
 import { supabaseAuthEnabled, supabaseServer } from "./supabase";
 import { rateLimit } from "../rate-limit";
@@ -19,21 +20,29 @@ export async function clientIp(): Promise<string> {
   return ipFromHeaders(await headers());
 }
 
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+/** Cached per request: layouts and pages can all call it without extra database round-trips. */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const store = await cookies();
   const local = await verifySession(store.get(SESSION_COOKIE)?.value);
-  if (local) return { id: local.sub, email: local.email, demo: Boolean(local.demo) };
+  if (local) {
+    // The session is only valid while the account exists and its password hasn't changed since sign-in.
+    const row = (await asService((db) => db.query<{ encrypted_password: string }>(`select encrypted_password from auth.users where id = $1`, [local.sub])))[0];
+    if (row && local.pv && local.pv === passwordVersion(row.encrypted_password)) return { id: local.sub, email: local.email, demo: Boolean(local.demo) };
+    return null;
+  }
   if (supabaseAuthEnabled()) {
     const sb = await supabaseServer();
     const { data } = await sb.auth.getUser(); // verifies the JWT with Supabase
     if (data.user) return { id: data.user.id, email: data.user.email ?? "", demo: false };
   }
   return null;
-}
+});
 
 export async function setLocalSession(id: string, email: string, demo = false) {
   const store = await cookies();
-  store.set(SESSION_COOKIE, await signSession({ sub: id, email, demo }), cookieOptions);
+  const row = (await asService((db) => db.query<{ encrypted_password: string }>(`select encrypted_password from auth.users where id = $1`, [id])))[0];
+  if (!row) throw new Error("account not found");
+  store.set(SESSION_COOKIE, await signSession({ sub: id, email, demo, pv: passwordVersion(row.encrypted_password) }), cookieOptions);
 }
 
 export type AuthResult = { ok: true } | { ok: false; error: string };
@@ -88,7 +97,11 @@ export async function signOut() {
 
 export async function requireUser(): Promise<CurrentUser> {
   const u = await getCurrentUser();
-  if (!u) redirect("/login");
+  if (!u) {
+    // An expired demo sandbox (its account was cleaned up) gets the friendly "demo expired" notice.
+    const claims = await verifySession((await cookies()).get(SESSION_COOKIE)?.value);
+    redirect(claims?.demo ? "/auth/demo-expired" : "/login");
+  }
   return u;
 }
 

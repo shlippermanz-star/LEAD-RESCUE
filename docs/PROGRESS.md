@@ -17,7 +17,7 @@ checklist, private calendar feed (.ics), mobile lead cards, exactly-once email s
 
 ## Tests (last run)
 
-- `npm test`: **102/102 pass** on PGlite; also 102/102 against real Postgres 16
+- `npm test`: **109/109 pass** on PGlite; also 109/109 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
 - `npm run e2e` (app on port 3100): **29/29 browser checks pass**.
 - `npm run typecheck` and `next build` clean.

@@ -106,3 +106,25 @@ describe("prompt injection + opt-out detection", () => {
     ]) expect(detectInjection(t).flagged, t).toBe(true);
   });
 });
+
+describe("guardrails do not block honest, policy-respecting replies", () => {
+  const honestCtx = {
+    business: {
+      name: "Test Co (TEST)",
+      phone: "(416) 555-0100",
+      email: "office@test.invalid",
+      pricing_notes: "Service call fee is $89, applied to the repair.",
+      policies: "",
+      services: [{ name: "Drain cleaning", priceInfo: "Drain cleaning starts at $149" }],
+    },
+  };
+  it.each([
+    "Hi Sam, thanks for reaching out. Our service call fee is $89, applied to the repair if you go ahead.",
+    "Could you tell me which room is affected? Our team will confirm availability once we know more.",
+    "If you smell gas, leave the house and call 911 or your gas utility right away.",
+    "We serve Toronto, North York and Etobicoke. You can reach us at (416) 555-0100.",
+    "A team member will review the details and follow up with an exact quote.",
+    "We can't give a price before seeing the job, but the $89 service call fee applies.",
+    "Thanks for letting us know. We won't email you again.",
+  ])("%s", (t) => expect(validateDraft(t, honestCtx)).toEqual([]));
+});

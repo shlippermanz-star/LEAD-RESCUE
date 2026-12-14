@@ -59,6 +59,16 @@ await step("CSV export downloads only this workspace's leads", async () => {
   const text = await r.text();
   if (!text.startsWith("Received,Name,Email") || !text.includes("Rachel Thompson")) throw new Error("unexpected CSV");
 });
+await step("pipeline: drag a lead to another stage", async () => {
+  await page.goto(base + "/app/pipeline");
+  const card = page.getByRole("region", { name: "New column" }).locator("[draggable=true]", { hasText: "Rachel Thompson" });
+  await card.waitFor();
+  await card.dragTo(page.getByRole("region", { name: "Qualified column" }));
+  await page.getByRole("region", { name: "Qualified column" }).getByText("Rachel Thompson").waitFor();
+  await page.waitForTimeout(800);
+  await page.reload();
+  await page.getByRole("region", { name: "Qualified column" }).getByText("Rachel Thompson").waitFor();
+});
 await step("command palette finds a lead", async () => {
   await page.goto(base + "/app");
   await page.keyboard.press("Control+k");

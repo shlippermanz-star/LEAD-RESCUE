@@ -19,7 +19,7 @@ checklist, exactly-once email sending, double-booking lock, Claude refusal fallb
 
 - `npm test`: **74/74 pass** on PGlite; also 74/74 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
-- `npm run e2e` (app on port 3100): **25/25 browser checks pass**.
+- `npm run e2e` (app on port 3100): **26/26 browser checks pass**.
 - `npm run typecheck` and `next build` clean.
 
 ## Not verified against live services (no credentials during build)

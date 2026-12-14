@@ -68,10 +68,13 @@ export function Label({ className, ...p }: React.LabelHTMLAttributes<HTMLLabelEl
   return <label className={cn("mb-1.5 block text-xs font-medium text-muted", className)} {...p} />;
 }
 export function Field({ label, hint, children, className }: { label: string; hint?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  // Wrapping in <label> associates the text with the control for screen readers and click-to-focus.
   return (
     <div className={className}>
-      <Label>{label}</Label>
-      {children}
+      <label className="block">
+        <span className="mb-1.5 block text-xs font-medium text-muted">{label}</span>
+        {children}
+      </label>
       {hint && <p className="mt-1 text-[11px] leading-snug text-faint">{hint}</p>}
     </div>
   );

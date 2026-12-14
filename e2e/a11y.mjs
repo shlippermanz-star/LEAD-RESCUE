@@ -28,7 +28,7 @@ async function audit(label) {
 const all = [];
 await page.goto(base);
 all.push(...(await audit("/ (landing)")));
-for (const p of ["/login", "/signup", "/pricing"]) { await page.goto(base + p); all.push(...(await audit(p))); }
+for (const p of ["/login", "/signup", "/pricing", "/forgot-password", "/reset-password?token=x"]) { await page.goto(base + p); all.push(...(await audit(p))); }
 await page.goto(base);
 await page.getByRole("button", { name: /explore the live demo/i }).click();
 await page.waitForURL("**/app");

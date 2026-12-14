@@ -88,3 +88,33 @@ export async function onboardingAction(_: ActionState, form: FormData): Promise<
   );
   redirect("/app");
 }
+
+/* ---------------- password reset ---------------- */
+
+export async function forgotPasswordAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const { requestPasswordReset } = await import("@/lib/auth/reset");
+  const r = await requestPasswordReset(String(form.get("email") ?? ""), await clientIp());
+  return r.ok ? { ok: true, message: r.message } : { error: r.message };
+}
+
+export async function resetPasswordAction(_: ActionState, form: FormData): Promise<ActionState> {
+  const password = String(form.get("password") ?? "");
+  if (password !== String(form.get("confirm") ?? "")) return { error: "The two passwords don't match." };
+  const check = z.string().min(10, "Password must be at least 10 characters").max(200).safeParse(password);
+  if (!check.success) return { error: check.error.issues[0].message };
+  const { supabaseAuthEnabled, supabaseServer } = await import("@/lib/auth/supabase");
+  if (supabaseAuthEnabled()) {
+    // The recovery link (via /auth/confirm) signed the user in; now set the new password.
+    const sb = await supabaseServer();
+    const { data } = await sb.auth.getUser();
+    if (!data.user) return { error: "This reset link has expired. Request a new one." };
+    const { error } = await sb.auth.updateUser({ password });
+    if (error) return { error: error.message };
+    redirect("/app");
+  }
+  const { resetPasswordWithToken } = await import("@/lib/auth/reset");
+  const user = await resetPasswordWithToken(String(form.get("token") ?? ""), password);
+  if (!user) return { error: "This reset link is invalid, expired or already used. Request a new one." };
+  await setLocalSession(user.id, user.email);
+  redirect("/app");
+}

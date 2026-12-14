@@ -187,6 +187,22 @@ await step("mobile layout renders", async () => {
   await page.getByRole("button", { name: "Open menu" }).waitFor();
   await shot("19-mobile");
 });
+await step("forgot password: generic confirmation, bad reset link refused", async () => {
+  const ctx3 = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": `192.0.2.${Math.floor(Math.random() * 250) + 1}` } });
+  const r = await ctx3.newPage();
+  await r.goto(base + "/login");
+  await r.getByRole("link", { name: "Forgot password?" }).click();
+  await r.waitForURL("**/forgot-password");
+  await r.getByLabel("Email").fill("nobody-here@example.invalid");
+  await r.getByRole("button", { name: "Send reset link" }).click();
+  await r.getByText(/If an account exists for that email/).waitFor();
+  await r.goto(base + "/reset-password?token=00000000-0000-4000-8000-000000000000.9999999999." + "A".repeat(43));
+  await r.getByLabel("New password", { exact: true }).fill("some-new-password-1");
+  await r.getByLabel("Confirm new password").fill("some-new-password-1");
+  await r.getByRole("button", { name: "Save new password" }).click();
+  await r.getByText(/invalid, expired or already used/).waitFor();
+  await ctx3.close();
+});
 await step("signup → onboarding → invite teammate → teammate joins", async () => {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": runIp } });
   const p = await ctx.newPage();

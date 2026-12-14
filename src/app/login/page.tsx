@@ -15,6 +15,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         {next && <input type="hidden" name="next" value={next} />}
         <Field label="Email"><Input name="email" type="email" autoComplete="email" required defaultValue={sp.email?.slice(0, 200)} /></Field>
         <Field label="Password"><Input name="password" type="password" autoComplete="current-password" required /></Field>
+        <div className="-mt-1 text-right"><Link href="/forgot-password" className="text-[12px] text-muted hover:text-fg">Forgot password?</Link></div>
         <Submit variant="primary" className="w-full" pendingText="Logging in…">Log in</Submit>
       </ActionForm>
       <form action={startDemoAction} className="mt-3">

@@ -130,8 +130,8 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <Card>
             <CardHeader title="Details" />
             <dl className="space-y-2.5 px-4 py-3 text-[13px]">
-              <div className="flex items-center gap-2"><Mail className="size-3.5 text-faint" /><span className="truncate">{lead.email || "—"}</span></div>
-              <div className="flex items-center gap-2"><Phone className="size-3.5 text-faint" /><span>{lead.phone || "—"}</span></div>
+              <div className="flex items-center gap-2"><Mail className="size-3.5 text-faint" />{lead.email && !lead.is_demo ? <a href={`mailto:${lead.email}`} className="truncate hover:text-fg hover:underline">{lead.email}</a> : <span className="truncate">{lead.email || "—"}</span>}</div>
+              <div className="flex items-center gap-2"><Phone className="size-3.5 text-faint" />{lead.phone && !lead.is_demo ? <a href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`} className="hover:text-fg hover:underline">{lead.phone}</a> : <span>{lead.phone || "—"}</span>}</div>
               <div className="flex justify-between gap-2 pt-1"><dt className="text-muted">Priority</dt><dd><PriorityMeter score={lead.priority_score} /></dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted">Intent</dt><dd className="capitalize">{lead.intent.replace(/_/g, " ") || "—"}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted">Est. value</dt><dd className="tabular">{money(lead.estimated_value_cents)} <span className="text-[11px] text-faint">est.</span></dd></div>

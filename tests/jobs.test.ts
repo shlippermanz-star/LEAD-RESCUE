@@ -74,3 +74,31 @@ describe("background job queue", () => {
     expect((await job(id)).status).toBe("succeeded");
   });
 });
+
+describe("housekeeping", () => {
+  it("removes old operational records and expired demo sandboxes, never business data", async () => {
+    const { housekeeping } = await import("@/lib/jobs/housekeeping");
+    const { DEMO_EMAIL_DOMAIN } = await import("@/lib/demo/seed");
+    const demoUser = await createUser(`demo+old1@${DEMO_EMAIL_DOMAIN}`);
+    const realUser = await createUser("keeper@test.invalid");
+    const keepBiz = await createBusiness(realUser, { name: "Keeper Co (TEST)" });
+    await asService(async (db) => {
+      await db.query(`update auth.users set created_at = now() - interval '3 days' where id in ($1, $2)`, [demoUser, realUser]);
+      await db.query(`insert into rate_limits(key, window_start, count) values ('old-key', now() - interval '5 days', 3)`);
+      await db.query(`insert into processed_webhooks(id, source, created_at) values ('old-hook', 'stripe', now() - interval '90 days')`);
+      await db.query(`insert into leads(business_id, name, email, inquiry, source, created_at) values ($1, 'Old Lead (TEST)', 'old@test.invalid', 'From long ago', 'website', now() - interval '400 days')`, [keepBiz.id]);
+    });
+    const r = await housekeeping();
+    expect(r.demoUsers).toBeGreaterThanOrEqual(1);
+    expect(r.rateLimits).toBeGreaterThanOrEqual(1);
+    expect(r.webhooks).toBeGreaterThanOrEqual(1);
+    const left = await asService(async (db) => ({
+      demo: await db.query(`select 1 from auth.users where id = $1`, [demoUser]),
+      real: await db.query(`select 1 from auth.users where id = $1`, [realUser]),
+      lead: await db.query(`select 1 from leads where business_id = $1`, [keepBiz.id]),
+    }));
+    expect(left.demo).toHaveLength(0);
+    expect(left.real).toHaveLength(1);
+    expect(left.lead).toHaveLength(1);
+  });
+});

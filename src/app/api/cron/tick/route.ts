@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { tick } from "@/lib/agent/engine";
 import { safeEqual } from "@/lib/security";
+import { housekeeping } from "@/lib/jobs/housekeeping";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -16,5 +18,6 @@ export async function GET(req: Request) {
   if (!safeEqual(req.headers.get("authorization"), `Bearer ${secret}`)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const started = Date.now();
   const result = await tick({ limit: 25 });
-  return NextResponse.json({ ok: true, ...result, ms: Date.now() - started });
+  const cleaned = (await rateLimit("housekeeping", 1, 3600)) ? await housekeeping().catch((e) => ({ error: String(e) })) : null;
+  return NextResponse.json({ ok: true, ...result, cleaned, ms: Date.now() - started });
 }

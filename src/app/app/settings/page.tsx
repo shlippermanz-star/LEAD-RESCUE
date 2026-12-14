@@ -6,7 +6,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { asService, asUser } from "@/lib/db/client";
 import { Badge, Card, CardHeader, Field, Input, PageHeader, Select, Textarea, cn } from "@/components/ui";
 import { ActionForm, Submit } from "@/components/action-form";
-import { inviteTeammateAction, removeTeammateAction, revokeInvitationAction, saveAgentAction, saveBusinessAction } from "../actions";
+import { regenerateCalendarFeedAction, inviteTeammateAction, removeTeammateAction, revokeInvitationAction, saveAgentAction, saveBusinessAction } from "../actions";
 import { DEFAULT_MODEL } from "@/lib/agent/brain-anthropic";
 import { supabaseAuthEnabled } from "@/lib/auth/supabase";
 import { dateTime } from "@/lib/format";
@@ -166,6 +166,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <Field label="Website form API" hint={<>POST JSON <code className="text-muted">{"{ name, email, phone, message }"}</code> to this URL from your existing website form.</>}>
                 <CopyField label="API URL" value={`${origin}/api/public/inquiry/${b.slug}`} />
               </Field>
+              <Field label="Calendar feed (private)" hint="Subscribe from Google Calendar (Other calendars → From URL), Apple Calendar or Outlook to see appointments there. Held slots show as HOLD. Anyone with this link can see your appointment times, so keep it private.">
+                <CopyField label="calendar feed URL" value={`${origin}/api/calendar/${b.calendar_token}.ics`} />
+              </Field>
+              <ActionForm action={regenerateCalendarFeedAction} className="-mt-1"><Submit size="sm" variant="ghost" pendingText="Regenerating…">Regenerate calendar link</Submit></ActionForm>
               <Field label="Embed on your website" hint="Paste this where you want the form to appear (WordPress, Wix, Squarespace and Webflow all accept HTML embeds).">
                 <CopyField multiline label="embed code" value={`<iframe src="${origin}/f/${b.slug}?embed=1" title="Request service from ${b.name.replace(/"/g, "")}" style="width:100%;max-width:520px;height:640px;border:0;border-radius:12px" loading="lazy"></iframe>`} />
               </Field>

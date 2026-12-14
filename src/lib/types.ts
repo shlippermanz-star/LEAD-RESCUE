@@ -55,6 +55,7 @@ export interface Business {
   booking_prefs: BookingPrefs;
   timezone: string;
   avg_job_value_cents: number;
+  calendar_token: string;
   is_demo: boolean;
   onboarded: boolean;
   created_at: Date;

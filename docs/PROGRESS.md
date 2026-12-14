@@ -3,7 +3,7 @@
 _Last updated: 2026-12-14 ~00:15 Toronto._
 
 Added since the first note: team invitations, CSV export, website embed code, getting-started
-checklist, exactly-once email sending, double-booking lock, Claude refusal fallbacks, CI.
+checklist, private calendar feed (.ics), mobile lead cards, exactly-once email sending, double-booking lock, Claude refusal fallbacks, CI.
 
 ## State
 
@@ -17,9 +17,9 @@ checklist, exactly-once email sending, double-booking lock, Claude refusal fallb
 
 ## Tests (last run)
 
-- `npm test`: **76/76 pass** on PGlite; also 76/76 against real Postgres 16
+- `npm test`: **79/79 pass** on PGlite; also 79/79 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
-- `npm run e2e` (app on port 3100): **27/27 browser checks pass**.
+- `npm run e2e` (app on port 3100): **28/28 browser checks pass**.
 - `npm run typecheck` and `next build` clean.
 
 ## Not verified against live services (no credentials during build)
@@ -37,5 +37,5 @@ checklist, exactly-once email sending, double-booking lock, Claude refusal fallb
 ## Next ideas (in priority order)
 
 1. Lead detail and inbox visual polish to match the new dashboard.
-2. SMS via Twilio; Google Calendar sync; email the invite link automatically.
+2. SMS via Twilio; two-way Google Calendar sync (one-way .ics feed exists); email the invite link automatically.
 3. More tests: guardrail edge cases, inbound route, rate-limit, API routes.

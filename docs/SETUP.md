@@ -19,7 +19,7 @@ Local data lives in `.data/` (delete that folder to start fresh).
 
 1. Create a project at https://supabase.com (pick a region close to your customers, e.g. Canada Central).
 2. Open **SQL Editor → New query**, paste the whole file `supabase/migrations/0001_init.sql`, click **Run**.
-   Then do the same for `0002_invitations.sql` (and any later numbered files, in order).
+   Then do the same for `0002_invitations.sql` and `0003_calendar_feed.sql` (and any later numbered files, in order).
    This creates every table, the row-level security rules, and the permissions.
 3. Open **Project Settings → Database → Connection string → Transaction pooler** (port **6543**).
    Copy it, put your database password in it, and set it as `DATABASE_URL`.

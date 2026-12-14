@@ -427,3 +427,14 @@ export async function removeTeammateAction(_: ActionState, form: FormData): Prom
     return "Teammate removed.";
   });
 }
+
+export async function regenerateCalendarFeedAction(): Promise<ActionState> {
+  return guard(async () => {
+    const { user, business } = await requireWorkspace();
+    await asUser(user.id, async (db) => {
+      await db.query(`update businesses set calendar_token = replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '') where id = $1`, [business.id]);
+      await audit(db, { business_id: business.id, actor_id: user.id, actor_type: "user", action: "calendar.feed_regenerated", entity_type: "business", entity_id: business.id });
+    });
+    return "New calendar link created. The old link no longer works.";
+  });
+}

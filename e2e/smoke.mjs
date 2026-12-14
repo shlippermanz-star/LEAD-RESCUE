@@ -59,6 +59,13 @@ await step("CSV export downloads only this workspace's leads", async () => {
   const text = await r.text();
   if (!text.startsWith("Received,Name,Email") || !text.includes("Rachel Thompson")) throw new Error("unexpected CSV");
 });
+await step("private calendar feed serves this workspace's appointments", async () => {
+  await page.goto(base + "/app/settings?tab=integrations");
+  const url = await page.getByRole("textbox", { name: "calendar feed URL", exact: true }).inputValue();
+  const r = await page.request.get(url);
+  const body = await r.text();
+  if (r.status() !== 200 || !body.startsWith("BEGIN:VCALENDAR") || !body.includes("Sofia Martins")) throw new Error("bad feed " + r.status());
+});
 await step("pipeline: drag a lead to another stage", async () => {
   await page.goto(base + "/app/pipeline");
   const card = page.getByRole("region", { name: "New column" }).locator("[draggable=true]", { hasText: "Rachel Thompson" });

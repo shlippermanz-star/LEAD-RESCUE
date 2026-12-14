@@ -47,14 +47,17 @@ export default function Home() {
   return (
     <div className="min-h-dvh">
       <MarketingNav />
-      <section className="grid-bg border-b border-line">
+      <section className="grid-bg relative overflow-hidden border-b border-line">
+        <div aria-hidden className="pointer-events-none absolute -top-40 right-[-10%] h-[520px] w-[720px] rounded-full bg-accent/[0.09] blur-[120px]" />
+        <div aria-hidden className="pointer-events-none absolute bottom-[-30%] left-[-10%] h-[420px] w-[620px] rounded-full bg-info/[0.06] blur-[120px]" />
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 md:py-24 lg:grid-cols-[1.1fr_1fr]">
           <div className="animate-rise">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] text-muted">
               <span className="size-1.5 rounded-full bg-accent" /> For home service businesses
             </span>
             <h1 className="mt-5 text-4xl font-semibold leading-[1.05] tracking-tight text-fg md:text-[56px]">
-              The sales assistant that never lets a lead go cold.
+              The sales assistant that never lets a lead{" "}
+              <span className="bg-gradient-to-r from-accent via-[#ff8f5e] to-[#ffc49e] bg-clip-text text-transparent">go cold.</span>
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted">
               LeadRescue makes sure every potential customer gets a response, every opportunity gets followed up, and no valuable lead gets forgotten. Like adding a sales employee who works 24/7.
@@ -67,7 +70,18 @@ export default function Home() {
             </div>
             <p className="mt-3 text-xs text-faint">The demo uses fictional data and never sends real emails. No sign-up needed.</p>
           </div>
-          <div className="animate-rise [animation-delay:120ms]"><MockConversation /></div>
+          <div className="relative animate-rise [animation-delay:120ms]">
+            <div aria-hidden className="absolute -inset-6 rounded-3xl bg-gradient-to-br from-accent/20 via-transparent to-info/10 blur-2xl" />
+            <MockConversation />
+            <div className="absolute -bottom-16 left-8 hidden items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-3.5 py-2.5 shadow-xl shadow-black/40 backdrop-blur md:flex">
+              <span className="flex size-7 items-center justify-center rounded-lg border border-ok/25 bg-ok/10 text-ok"><CalendarCheck className="size-3.5" /></span>
+              <div className="text-[12px] leading-tight"><div className="font-medium">Slot held: Tue 10:00 AM</div><div className="text-faint">Waiting for your confirmation</div></div>
+            </div>
+            <div className="absolute -top-16 right-2 hidden items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-3.5 py-2.5 shadow-xl shadow-black/40 backdrop-blur md:flex">
+              <span className="flex size-7 items-center justify-center rounded-lg border border-info/25 bg-info/10 text-info"><MailCheck className="size-3.5" /></span>
+              <div className="text-[12px] leading-tight"><div className="font-medium">Follow-up #2 → reply</div><div className="text-faint">Lead recovered</div></div>
+            </div>
+          </div>
         </div>
       </section>
 

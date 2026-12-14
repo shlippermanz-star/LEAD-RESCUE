@@ -6,7 +6,9 @@ const base = process.argv[2] ?? "http://localhost:3000";
 const shots = process.env.SHOTS_DIR ?? "e2e/screenshots";
 fs.mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", args: ["--no-sandbox"] });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+// Each run looks like a fresh visitor IP so repeated runs don't trip the (real) per-IP rate limits.
+const runIp = `198.51.100.${Math.floor(Math.random() * 250) + 1}`;
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": runIp } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
 page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
@@ -117,7 +119,7 @@ await step("mobile layout renders", async () => {
   await shot("19-mobile");
 });
 await step("signup → onboarding → empty real workspace", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": runIp } });
   const p = await ctx.newPage();
   await p.goto(base + "/signup");
   await p.getByLabel("Work email").fill(`owner${Date.now()}@example.invalid`);

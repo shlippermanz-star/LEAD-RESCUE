@@ -11,6 +11,7 @@ import { cancelJobs } from "@/lib/jobs/queue";
 import { DEMO_REPLIES, DEMO_SCENARIOS } from "@/lib/demo/seed";
 import { LEAD_STATUSES, type Hours } from "@/lib/types";
 import { rateLimit } from "@/lib/rate-limit";
+import { serviceInSentence } from "@/lib/format";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 
@@ -76,7 +77,7 @@ export async function sendManualMessageAction(_: ActionState, form: FormData): P
       const m = (
         await db.query<{ id: string }>(
           `insert into messages(business_id, lead_id, direction, kind, status, subject, body, approved_by) values ($1,$2,'outbound','manual','approved',$3,$4,$5) returning id`,
-          [business.id, leadId, `Re: your ${lead.service_requested.toLowerCase() || "request"}`, body, user.id],
+          [business.id, leadId, lead.service_requested ? `Re: your ${serviceInSentence(lead.service_requested)} request` : "Re: your request", body, user.id],
         )
       )[0];
       await audit(db, { business_id: business.id, actor_id: user.id, actor_type: "user", action: "message.manual", entity_type: "message", entity_id: m.id });

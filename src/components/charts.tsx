@@ -21,7 +21,7 @@ function TipBox({ title, rows }: { title: string; rows: { label: string; value: 
   );
 }
 
-const fmtDay = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric" });
+const fmtDay = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 export function LeadsTrend({ data }: { data: { day: string; leads: number; won: number }[] }) {
   return (

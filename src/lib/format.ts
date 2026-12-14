@@ -31,7 +31,7 @@ export function duration(minutes: number | null): string {
 }
 
 export function dateTime(d: Date | string, tz?: string) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(d));
+  return new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(d));
 }
 
 export const SOURCE_LABEL: Record<string, string> = {

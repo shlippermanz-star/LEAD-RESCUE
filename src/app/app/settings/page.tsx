@@ -8,6 +8,7 @@ import { ActionForm, Submit } from "@/components/action-form";
 import { saveAgentAction, saveBusinessAction } from "../actions";
 import { DEFAULT_MODEL } from "@/lib/agent/brain-anthropic";
 import { supabaseAuthEnabled } from "@/lib/auth/supabase";
+import { dateTime } from "@/lib/format";
 
 export const metadata = { title: "Settings" };
 
@@ -138,7 +139,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <div className={cn("mt-2 rounded-md border p-3", s.auto_send_enabled ? "border-warn/40 bg-warn/[0.05]" : "border-line")}>
                 <label className="flex items-center gap-2 font-medium"><input type="checkbox" name="auto_send" defaultChecked={s.auto_send_enabled} className="accent-[#ff6b3d]" /> Enable automatic sending</label>
                 {s.auto_send_enabled ? (
-                  <p className="mt-1 text-[12px] text-warn">Authorised {s.auto_send_authorized_at ? new Date(s.auto_send_authorized_at).toLocaleString("en-CA") : ""}. Untick to return to approval-first.</p>
+                  <p className="mt-1 text-[12px] text-warn">Authorised {s.auto_send_authorized_at ? dateTime(s.auto_send_authorized_at, b.timezone) : ""}. Untick to return to approval-first.</p>
                 ) : (
                   <label className="mt-2 flex items-start gap-2 text-[12px] text-muted"><input type="checkbox" name="authorize" className="mt-0.5 accent-[#ff6b3d]" /> I authorise LeadRescue to send messages to my customers on my behalf without individual approval, for the message types not ticked above. I can turn this off at any time or use the emergency stop.</label>
                 )}

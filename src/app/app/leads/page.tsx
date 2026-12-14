@@ -114,10 +114,10 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
                         </div>
                       </Link>
                     </td>
-                    <td className="px-3 py-2.5 text-muted"><div className="flex items-center gap-1.5">{l.service_requested || "—"} <UrgencyBadge urgency={l.urgency} /></div></td>
+                    <td className="px-3 py-2.5 text-muted"><div className="flex flex-wrap items-center gap-1.5 [&>span:first-child]:whitespace-nowrap">{l.service_requested || "—"} <UrgencyBadge urgency={l.urgency} /></div></td>
                     <td className="px-3 py-2.5"><StatusBadge status={l.status} /></td>
                     <td className="px-3 py-2.5"><PriorityMeter score={l.priority_score} /></td>
-                    <td className="px-3 py-2.5 text-muted">{sourceLabel(l.source)}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-muted">{sourceLabel(l.source)}</td>
                     <td className="max-w-52 px-3 py-2.5 text-xs text-muted">
                       <div className="truncate">{l.opted_out ? "Opted out — no contact" : l.next_action || "—"}</div>
                       {l.next_action_at && <div className="text-[11px] text-faint">{dateTime(l.next_action_at, business.timezone)}</div>}

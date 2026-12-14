@@ -24,7 +24,7 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
         <div className="flex flex-wrap items-center gap-6 p-4 text-[13px]">
           <div><div className="text-muted">Plan</div><div className="mt-0.5 text-[15px] font-medium capitalize">{current?.name ?? sub?.plan ?? "Trial"} <Badge className="ml-1">{sub?.status ?? "trialing"}</Badge></div></div>
           <div><div className="text-muted">Leads this month</div><div className="tabular mt-0.5 text-[15px] font-medium">{usage.n}{current ? ` / ${current.leadLimit}` : ""}</div></div>
-          {sub?.current_period_end && <div><div className="text-muted">Renews</div><div className="mt-0.5 text-[15px] font-medium">{new Date(sub.current_period_end).toLocaleDateString("en-CA")}</div></div>}
+          {sub?.current_period_end && <div><div className="text-muted">Renews</div><div className="mt-0.5 text-[15px] font-medium">{new Date(sub.current_period_end).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</div></div>}
         </div>
       </Card>
       {!stripeOn && <p className="mb-4 text-[12px] text-muted">Billing is not connected yet (no STRIPE_SECRET_KEY). Plan buttons are disabled. See SETUP.md to enable Stripe test mode.</p>}

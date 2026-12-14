@@ -34,8 +34,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const minH = Math.min(8, ...hoursList.map((h) => Number(h.open.slice(0, 2))));
   const maxH = Math.max(18, ...hoursList.map((h) => Number(h.close.slice(0, 2)) + 1));
   const HOUR_PX = 44;
-  const fmtRange = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", timeZone: "UTC" });
-  const fmtTime = new Intl.DateTimeFormat("en-CA", { hour: "numeric", minute: "2-digit", timeZone: tz });
+  const fmtRange = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const fmtTime = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz });
 
   return (
     <>
@@ -117,7 +117,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
               {appts.filter((a) => a.status === "held").map((a) => (
                 <div key={a.id} className="rounded-md border border-warn/30 p-2.5 text-[12px]">
                   <div className="font-medium">{a.lead_name}</div>
-                  <div className="text-muted">{new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(a.starts_at))}</div>
+                  <div className="text-muted">{new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(a.starts_at))}</div>
                   <ActionForm action={confirmAppointmentAction} className="mt-2"><input type="hidden" name="appointmentId" value={a.id} /><Submit size="sm" variant="primary">Confirm booking</Submit></ActionForm>
                 </div>
               ))}

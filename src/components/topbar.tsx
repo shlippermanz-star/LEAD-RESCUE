@@ -61,7 +61,7 @@ export function Topbar({ email, agentState, notifications, isDemo, queued }: { e
             {pill.label}
           </Link>
           <div className="relative">
-            <button aria-label="Notifications" onClick={() => { setBell((b) => !b); setMenu(false); }} className="relative flex size-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-fg">
+            <button aria-label={notifications.length ? `Notifications, ${notifications.length} new` : "Notifications"} onClick={() => { setBell((b) => !b); setMenu(false); }} className="relative flex size-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-fg">
               <Bell className="size-4" />
               {notifications.length > 0 && <span className="tabular absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-bg">{notifications.length}</span>}
             </button>

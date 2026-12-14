@@ -9,7 +9,7 @@
   --color-line-strong: #2e3036;
   --color-fg: #ececee;
   --color-muted: #8b8f98;
-  --color-faint: #7a7e88; /* >= 4.5:1 on bg/surface (WCAG AA) */
+  --color-faint: #82868f; /* >= 4.5:1 on bg, surface and raised (WCAG AA, axe-checked) */
   --color-accent: #ff6b3d;
   --color-accent-soft: #ff6b3d1f;
   --color-ok: #3ecf8e;

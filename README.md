@@ -40,6 +40,7 @@ With no settings at all, LeadRescue runs fully on your computer:
 | `npm test` | Run the 131 automated tests |
 | `npm run typecheck` | Check the code for type errors |
 | `npm run e2e` | Browser smoke test (start the app on port 3100 first) |
+| `npm run a11y` | Accessibility audit with axe-core (WCAG 2.1 AA; app running on port 3000) |
 
 ## Docs
 

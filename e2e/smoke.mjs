@@ -53,6 +53,20 @@ await step("search filters leads", async () => {
   await page.getByText("Rachel Thompson").first().waitFor();
   if (await page.getByText("Marcus Bell").count()) throw new Error("search did not filter");
 });
+await step("CSV export downloads only this workspace's leads", async () => {
+  const r = await page.request.get(base + "/api/leads/export");
+  if (r.status() !== 200 || !r.headers()["content-type"].includes("text/csv")) throw new Error("export failed " + r.status());
+  const text = await r.text();
+  if (!text.startsWith("Received,Name,Email") || !text.includes("Rachel Thompson")) throw new Error("unexpected CSV");
+});
+await step("command palette finds a lead", async () => {
+  await page.goto(base + "/app");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog", { name: "Command palette" }).waitFor();
+  await page.keyboard.type("Marcus");
+  await page.getByRole("dialog").getByText("Marcus Bell").first().waitFor();
+  await page.keyboard.press("Escape");
+});
 await step("demo: booking scenario → agent offers real slots", async () => {
   await page.goto(base + "/app/demo");
   await page.locator("form", { hasText: "Wants to book" }).getByRole("button").click();

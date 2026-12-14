@@ -35,3 +35,18 @@ describe("scheduling", () => {
     expect(days.size).toBe(3);
   });
 });
+
+import { csvCell, toCsv } from "@/lib/csv";
+describe("CSV export safety", () => {
+  it("quotes commas, quotes and newlines", () => {
+    expect(csvCell('He said "hi", then left\nok')).toBe('"He said ""hi"", then left\nok"');
+  });
+  it("neutralises spreadsheet formulas in customer-controlled text", () => {
+    expect(csvCell("=HYPERLINK(\"http://evil\")")).toBe("\"'=HYPERLINK(\"\"http://evil\"\")\"");
+    expect(csvCell("+1 416 555 0100")).toBe("'+1 416 555 0100");
+    expect(csvCell("@SUM(A1)")).toBe("'@SUM(A1)");
+  });
+  it("builds rows with CRLF line endings", () => {
+    expect(toCsv(["a", "b"], [[1, null]])).toBe("a,b\r\n1,\r\n");
+  });
+});

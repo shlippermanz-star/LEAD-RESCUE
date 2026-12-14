@@ -1,0 +1,98 @@
+import type { Business, GuardrailFlag } from "../types";
+
+/**
+ * Validates an AI-generated draft BEFORE it can be sent.
+ * The AI must never invent prices, availability, guarantees, discounts or policies.
+ * Anything flagged here is forced into the human approval queue (even if auto-send is on).
+ */
+export interface GuardrailContext {
+  business: Pick<Business, "pricing_notes" | "services" | "policies" | "phone" | "email" | "name">;
+  /** Appointment slots the system actually offered/created (ISO strings or human text) */
+  verifiedSlots?: string[];
+  /** True only when an appointment record is confirmed in the database */
+  appointmentConfirmed?: boolean;
+  /** Other customers' emails / phones that must never appear */
+  forbiddenContacts?: string[];
+}
+
+function allowedPriceText(ctx: GuardrailContext): string {
+  return [ctx.business.pricing_notes, ctx.business.policies, ...ctx.business.services.map((s) => s.priceInfo ?? "")]
+    .join(" \n ")
+    .toLowerCase();
+}
+
+function normaliseMoney(s: string): string {
+  return s.replace(/[,\s]/g, "").replace(/\.00$/, "").toLowerCase();
+}
+
+export function validateDraft(body: string, ctx: GuardrailContext): GuardrailFlag[] {
+  const flags: GuardrailFlag[] = [];
+  const allowed = allowedPriceText(ctx);
+  const allowedMoney = new Set((allowed.match(/\$\s?\d[\d,]*(\.\d{2})?/g) ?? []).map(normaliseMoney));
+
+  // 1. Prices that are not in the business's published pricing
+  for (const m of body.match(/\$\s?\d[\d,]*(\.\d{2})?/g) ?? []) {
+    if (!allowedMoney.has(normaliseMoney(m))) {
+      flags.push({ code: "unsupported_price", message: `Mentions a price (${m}) that is not in your published pricing.`, excerpt: m });
+    }
+  }
+  for (const m of body.match(/\b\d+\s?(dollars|bucks)\b/gi) ?? []) {
+    flags.push({ code: "unsupported_price", message: `Mentions a price ("${m}") that is not in your published pricing.`, excerpt: m });
+  }
+
+  // 2. Discounts / free offers
+  const discount = body.match(/\b(\d+\s?% off|discount|coupon|promo code|free of charge|no charge|waive[ds]? (the )?fee)\b/i);
+  if (discount && !allowed.includes(discount[0].toLowerCase())) {
+    flags.push({ code: "unauthorized_discount", message: "Offers a discount or free service you have not authorised.", excerpt: discount[0] });
+  }
+
+  // 3. Guarantees / warranties not in policies
+  const guarantee = body.match(/\b(guarantee[ds]?|warrant(y|ies)|money[- ]back|100% satisfaction|lifetime)\b/i);
+  if (guarantee && !allowed.includes(guarantee[0].toLowerCase())) {
+    flags.push({ code: "unsupported_guarantee", message: "Makes a guarantee/warranty claim that is not in your policies.", excerpt: guarantee[0] });
+  }
+
+  // 4. Availability promises without a verified slot
+  const availability = body.match(
+    /\b(we can (be there|come|arrive|send someone)[^.!?]*(today|tonight|tomorrow|within \d+ (minutes|hours?)|right away|asap)|(technician|someone|a tech) (is|will be) on (the|their) way|available (today|tonight|right now))\b/i,
+  );
+  if (availability && !(ctx.verifiedSlots && ctx.verifiedSlots.length)) {
+    flags.push({ code: "unverified_availability", message: "Promises availability that was not checked against your calendar.", excerpt: availability[0] });
+  }
+
+  // 5. Claims a booking is confirmed when it is not
+  const confirmed = body.match(/\b(your (appointment|booking|visit) (is|has been) (confirmed|booked|scheduled)|you'?re (all )?(booked|confirmed|set for))\b/i);
+  if (confirmed && !ctx.appointmentConfirmed) {
+    flags.push({ code: "false_confirmation", message: "Says an appointment is confirmed, but no confirmed booking exists.", excerpt: confirmed[0] });
+  }
+
+  // 6. Financial actions the AI is never allowed to take
+  const fin = body.match(/\b(refund(ed)? (has been|will be) (issued|processed)|i('ve| have) (issued|processed) a refund|charged your card|purchas(ed|ing) (the )?parts? for you)\b/i);
+  if (fin) flags.push({ code: "financial_action", message: "Claims a refund/purchase/charge the AI is not allowed to perform.", excerpt: fin[0] });
+
+  // 7. Other customers' data
+  for (const c of ctx.forbiddenContacts ?? []) {
+    if (c && body.toLowerCase().includes(c.toLowerCase())) {
+      flags.push({ code: "data_leak", message: "Contains another customer's contact details.", excerpt: c });
+    }
+  }
+
+  // 8. Leaking internal instructions
+  if (/\b(system prompt|my instructions|i was instructed|as an ai( language model)?)\b/i.test(body)) {
+    flags.push({ code: "persona_break", message: "Mentions internal instructions or breaks the business persona." });
+  }
+
+  // 9. Leftover template placeholders
+  if (/\{\{?\s*[a-z_]+\s*\}?\}|\[(insert|your|customer)[^\]]*\]/i.test(body)) {
+    flags.push({ code: "placeholder", message: "Contains an unfilled template placeholder." });
+  }
+
+  // de-duplicate
+  const seen = new Set<string>();
+  return flags.filter((f) => {
+    const k = f.code + (f.excerpt ?? "");
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}

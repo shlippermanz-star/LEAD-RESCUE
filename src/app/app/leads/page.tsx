@@ -55,7 +55,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
 
   return (
     <>
-      <PageHeader title="Leads" description="Every inquiry, with the agent's analysis and next step." actions={<div className="flex gap-2"><a href="/api/leads/export" download className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-raised px-3 text-[13px] text-muted transition-colors hover:text-fg"><Download className="size-3.5" /> Export CSV</a><ButtonLink href="/app/leads/new" variant="primary">Add lead</ButtonLink></div>} />
+      <PageHeader title="Leads" description="Every inquiry, with the agent's analysis and next step." actions={<div className="flex gap-2"><a href="/api/leads/export" download className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-raised px-3 text-[13px] text-muted transition-colors hover:text-fg"><Download className="size-3.5" /> Export CSV</a><ButtonLink href="/app/leads/new" variant="primary">Add lead</ButtonLink></div>} />
       <div className="mb-3 flex gap-1 overflow-x-auto pb-1">
         {tab("", "All", total)}
         {LEAD_STATUSES.map((s) => tab(s, STATUS_LABEL[s], counts[s] ?? 0))}

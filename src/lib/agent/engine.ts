@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { asService, type Db } from "../db/client";
 import { audit, getBusiness, getHistory, getLead, getSettings, logEvent, otherContacts } from "../data/repo";
 import { cancelJobs, enqueue, runDueJobs, type JobHandler } from "../jobs/queue";
@@ -550,7 +551,7 @@ async function notifyBusiness(db: Db, business: Business, lead: Lead, text: stri
   const decision = deliveryDecision(business, { is_demo: lead.is_demo, email: business.email });
   if (decision.live && business.email) {
     try {
-      await sendViaResend({ to: business.email, fromName: "LeadRescue", replyTo: process.env.EMAIL_FROM!, subject: `[LeadRescue] ${lead.name}`, text });
+      await sendViaResend({ to: business.email, fromName: "LeadRescue", replyTo: process.env.EMAIL_FROM!, subject: `[LeadRescue] ${lead.name}`, text: process.env.APP_URL ? `${text}\n\nOpen the lead: ${process.env.APP_URL.replace(/\/$/, "")}/app/leads/${lead.id}` : text, idempotencyKey: `lr-notify-${lead.id}-${createHash("sha256").update(text).digest("hex").slice(0, 32)}` });
     } catch (e) {
       await logEvent(db, { business_id: business.id, lead_id: lead.id, type: "notify.failed", status: "error", title: "Could not email business notification", detail: { error: (e as Error).message } });
     }

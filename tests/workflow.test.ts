@@ -193,6 +193,22 @@ describe("AI agent workflow scenarios (simulated AI, no real email)", () => {
     expect((await outbound(l.id)).length).toBe(before);
   });
 
+  it("7b. a customer who unsubscribed and writes back gets no automated reply; a person is asked to look", async () => {
+    const l = await newLead("Quote for a sump pump please, 5 Elm St Toronto.", "Opal Out (TEST)");
+    await approveMessage((await outbound(l.id))[0].id, userId);
+    await tick({ businessId: bizId });
+    await recordInboundReply({ leadId: l.id, body: "unsubscribe" });
+    await tick({ businessId: bizId });
+    const sentBefore = (await outbound(l.id)).length;
+    await recordInboundReply({ leadId: l.id, body: "Actually, can you still come Tuesday?" });
+    await tick({ businessId: bizId });
+    expect((await outbound(l.id)).length).toBe(sentBefore);
+    const L = await lead(l.id);
+    expect(L.opted_out).toBe(true);
+    expect(L.needs_human).toBe(true);
+    expect(L.human_reason).toMatch(/unsubscribed earlier/);
+  });
+
   it("7. opt-out: all automation stops, pending drafts rejected, no further messages", async () => {
     const l = await newLead("Need a quote for drain cleaning in Toronto, 1 Main St.", "Chris Fox (TEST)");
     await approveMessage((await outbound(l.id))[0].id, userId);

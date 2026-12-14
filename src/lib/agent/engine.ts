@@ -366,6 +366,11 @@ export async function processReply(job: Job) {
   if (!inbound) throw new Error("inbound message missing");
   // Idempotency: an outbound created after this inbound means we already handled it.
   if (c.history.some((m) => m.direction === "outbound" && m.created_at > inbound.created_at && m.kind !== "manual")) return;
+  // Someone who unsubscribed wrote back: the agent never replies on its own. A person decides.
+  if (c.lead.opted_out) {
+    await asService((db) => escalate(db, c.lead, "This customer unsubscribed earlier and has written back. The agent will not reply automatically; read their message and respond yourself if appropriate."));
+    return;
+  }
 
   const lastOffer = [...c.history].reverse().find((m) => m.direction === "outbound" && m.meta?.slotTimes?.length);
   const offered = lastOffer?.meta?.slots;

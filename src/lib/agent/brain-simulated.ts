@@ -191,7 +191,6 @@ export function simulatedDraft(req: DraftRequest): Draft {
             : `This will be my last note about your ${serviceInSentence(service)} request. If you still need a hand later on, just reply to this email and we'll pick it up from here.`,
       );
       if (qs.length && n < 3) lines.push("", qs[0]);
-      lines.push("", "(If you'd rather not hear from us, just reply STOP and we won't contact you again.)");
       subject = `Following up on your ${serviceInSentence(service)} request`;
       break;
     }

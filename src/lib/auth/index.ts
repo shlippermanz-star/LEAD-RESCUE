@@ -1,0 +1,104 @@
+import "server-only";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { asService, asUser } from "../db/client";
+import type { AgentSettings, Business } from "../types";
+import { SESSION_COOKIE, cookieOptions, signSession, verifySession } from "./session";
+import { checkPassword, credentialsSchema, hashPassword } from "./password";
+import { supabaseAuthEnabled, supabaseServer } from "./supabase";
+import { rateLimit } from "../rate-limit";
+
+export interface CurrentUser {
+  id: string;
+  email: string;
+  demo: boolean;
+}
+
+export async function clientIp(): Promise<string> {
+  const h = await headers();
+  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim();
+}
+
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const store = await cookies();
+  const local = await verifySession(store.get(SESSION_COOKIE)?.value);
+  if (local) return { id: local.sub, email: local.email, demo: Boolean(local.demo) };
+  if (supabaseAuthEnabled()) {
+    const sb = await supabaseServer();
+    const { data } = await sb.auth.getUser(); // verifies the JWT with Supabase
+    if (data.user) return { id: data.user.id, email: data.user.email ?? "", demo: false };
+  }
+  return null;
+}
+
+export async function setLocalSession(id: string, email: string, demo = false) {
+  const store = await cookies();
+  store.set(SESSION_COOKIE, await signSession({ sub: id, email, demo }), cookieOptions);
+}
+
+export type AuthResult = { ok: true } | { ok: false; error: string };
+
+export async function signUp(raw: { email: string; password: string }): Promise<AuthResult> {
+  const parsed = credentialsSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  if (!(await rateLimit(`signup:${await clientIp()}`, 5, 3600))) return { ok: false, error: "Too many sign-up attempts. Try again later." };
+  const { email, password } = parsed.data;
+  if (supabaseAuthEnabled()) {
+    const sb = await supabaseServer();
+    const { error } = await sb.auth.signUp({ email, password });
+    return error ? { ok: false, error: error.message } : { ok: true };
+  }
+  const exists = await asService((db) => db.query(`select 1 from auth.users where email = $1`, [email]));
+  if (exists.length) return { ok: false, error: "An account with this email already exists." };
+  const hash = await hashPassword(password);
+  const id = await asService(async (db) => (await db.query<{ id: string }>(`insert into auth.users(email, encrypted_password) values ($1,$2) returning id`, [email, hash]))[0].id);
+  await setLocalSession(id, email);
+  return { ok: true };
+}
+
+export async function signIn(raw: { email: string; password: string }): Promise<AuthResult> {
+  const parsed = credentialsSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Invalid email or password." };
+  const { email, password } = parsed.data;
+  if (!(await rateLimit(`login:${await clientIp()}:${email}`, 10, 900))) return { ok: false, error: "Too many attempts. Wait 15 minutes and try again." };
+  if (supabaseAuthEnabled()) {
+    const sb = await supabaseServer();
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    return error ? { ok: false, error: "Invalid email or password." } : { ok: true };
+  }
+  const row = await asService(async (db) => (await db.query<{ id: string; encrypted_password: string }>(`select id, encrypted_password from auth.users where email = $1`, [email]))[0]);
+  if (!row || !(await checkPassword(password, row.encrypted_password))) return { ok: false, error: "Invalid email or password." };
+  await setLocalSession(row.id, email);
+  return { ok: true };
+}
+
+export async function signOut() {
+  const store = await cookies();
+  store.delete(SESSION_COOKIE);
+  if (supabaseAuthEnabled()) await (await supabaseServer()).auth.signOut();
+}
+
+export async function requireUser(): Promise<CurrentUser> {
+  const u = await getCurrentUser();
+  if (!u) redirect("/login");
+  return u;
+}
+
+export interface Workspace {
+  user: CurrentUser;
+  business: Business;
+  settings: AgentSettings;
+}
+
+/** Loads the signed-in user's business THROUGH RLS (as the user, not the service role). */
+export async function requireWorkspace(): Promise<Workspace> {
+  const user = await requireUser();
+  const ws = await asUser(user.id, async (db) => {
+    const business = (await db.query<Business>(`select b.* from businesses b join memberships m on m.business_id = b.id where m.user_id = $1 order by b.created_at limit 1`, [user.id]))[0];
+    if (!business) return null;
+    const settings = (await db.query<AgentSettings>(`select * from agent_settings where business_id = $1`, [business.id]))[0];
+    return { business, settings };
+  });
+  if (!ws) redirect("/onboarding");
+  return { user, ...ws };
+}

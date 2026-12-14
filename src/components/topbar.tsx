@@ -110,18 +110,20 @@ export function Topbar({ email, agentState, notifications, isDemo, queued }: { e
 function CommandPalette({ onClose, isDemo }: { onClose: () => void; isDemo: boolean }) {
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [leads, setLeads] = useState<{ id: string; name: string; status: string; service_requested: string; email: string }[]>([]);
+  const [leadResults, setLeads] = useState<{ id: string; name: string; status: string; service_requested: string; email: string }[]>([]);
   const [idx, setIdx] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
   useEffect(() => {
-    if (!q.trim()) { setLeads([]); return; }
+    if (!q.trim()) return;
+    let stale = false; // ignore responses for an older query
     const t = setTimeout(async () => {
-      const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-      if (r.ok) setLeads((await r.json()).leads);
+      const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`).catch(() => null);
+      if (r?.ok && !stale) setLeads((await r.json()).leads);
     }, 120);
-    return () => clearTimeout(t);
+    return () => { stale = true; clearTimeout(t); };
   }, [q]);
+  const leads = q.trim() ? leadResults : [];
   const cmds = COMMANDS.filter((c) => (!c.demo || isDemo) && c.label.toLowerCase().includes(q.toLowerCase()));
   const items = [...leads.map((l) => ({ key: l.id, href: `/app/leads/${l.id}`, label: l.name, sub: `${l.service_requested || "Lead"} · ${l.status.replace("_", " ")}`, icon: Users })), ...cmds.map((c) => ({ key: c.href, href: c.href, label: c.label, sub: "", icon: c.icon }))];
   const go = useCallback((href: string) => { onClose(); router.push(href); }, [onClose, router]);

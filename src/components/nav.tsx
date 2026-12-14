@@ -108,7 +108,8 @@ export function Logo({ className }: { className?: string }) {
 }
 
 function AgentCard({ state, queued, nextRun, approvals }: { state: "running" | "paused" | "stopped"; queued: number; nextRun: string | null; approvals: number }) {
-  const mins = nextRun ? Math.round((new Date(nextRun).getTime() - Date.now()) / 60000) : null;
+  const [now] = useState(() => Date.now());
+  const mins = nextRun ? Math.round((new Date(nextRun).getTime() - now) / 60000) : null;
   const next = mins === null ? "No tasks scheduled" : mins <= 0 ? "Next task due now" : mins < 60 ? `Next task in ${mins}m` : mins < 1440 ? `Next task in ${Math.round(mins / 60)}h` : `Next task in ${Math.round(mins / 1440)}d`;
   const tone = state === "running" ? "from-ok/[0.12] border-ok/20 text-ok" : state === "paused" ? "from-warn/[0.12] border-warn/20 text-warn" : "from-bad/[0.15] border-bad/25 text-bad";
   return (

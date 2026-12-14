@@ -12,8 +12,8 @@ export function MarketingNav() {
           <span className="text-[15px] font-semibold tracking-tight">LeadRescue</span>
         </Link>
         <nav className="hidden items-center gap-5 text-[13px] text-muted md:flex">
-          <a href="/#how" className="hover:text-fg">How it works</a>
-          <a href="/#safety" className="hover:text-fg">Safety</a>
+          <Link href="/#how" className="hover:text-fg">How it works</Link>
+          <Link href="/#safety" className="hover:text-fg">Safety</Link>
           <Link href="/pricing" className="hover:text-fg">Pricing</Link>
         </nav>
         <div className="ml-auto flex items-center gap-2">

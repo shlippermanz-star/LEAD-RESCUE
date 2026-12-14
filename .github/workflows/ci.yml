@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      AI_MODE: simulated
+      EMAIL_MODE: simulate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Tests (embedded Postgres)
+        run: npm test
+      - name: Tests (real Postgres 16, Supabase-like roles)
+        run: |
+          sudo apt-get install -y postgresql-client >/dev/null
+          ADMIN_URL=postgres://postgres:postgres@localhost:5433/postgres bash tests/setup-real-postgres.sh
+          TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npx vitest run --no-file-parallelism
+      - name: Production build
+        run: npm run build

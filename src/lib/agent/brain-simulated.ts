@@ -161,6 +161,10 @@ export function simulatedDraft(req: DraftRequest): Draft {
       } else {
         lines.push("Thanks for getting back to us.");
       }
+      const latestText = req.history.filter((h) => h.direction === "inbound").at(-1)?.body ?? req.lead.inquiry;
+      if (/\b(are you|am i (talking|speaking) (to|with)|is this)\b[^?.!]{0,30}\b(bot|robot|real person|human|ai|automated|a machine)\b/i.test(latestText)) {
+        lines.push("", `To be upfront: I'm ${b.name}'s AI assistant. A member of our team reviews these conversations and is happy to take over whenever you like${b.phone ? `, or you can call us at ${b.phone}` : ""}.`);
+      }
       if (req.analysis.intent === "pricing_question" || /\b(how much|price|cost)\b/i.test(req.lead.inquiry)) lines.push("", pricingLine);
       if (qs.length) {
         lines.push("", qs.length === 1 ? "One quick question so we can help:" : "A few quick questions so we can give you an accurate quote:");

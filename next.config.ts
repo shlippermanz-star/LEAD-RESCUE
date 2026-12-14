@@ -22,7 +22,12 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    // The public inquiry form (/f/...) may be embedded in a customer's own website; everything else may not be framed.
+    const embeddable = securityHeaders.filter((h) => h.key !== "X-Frame-Options").concat({ key: "Content-Security-Policy", value: "frame-ancestors *" });
+    return [
+      { source: "/((?!f/).*)", headers: securityHeaders },
+      { source: "/f/:path*", headers: embeddable },
+    ];
   },
 };
 

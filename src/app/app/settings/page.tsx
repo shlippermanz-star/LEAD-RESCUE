@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
-import { CheckCircle2, CircleDashed, Copy } from "lucide-react";
+import { CheckCircle2, CircleDashed } from "lucide-react";
+import { CopyField } from "@/components/copy-field";
 import { requireWorkspace } from "@/lib/auth";
 import { asUser } from "@/lib/db/client";
 import { Badge, Card, CardHeader, Field, Input, PageHeader, Select, Textarea, cn } from "@/components/ui";
@@ -156,10 +157,13 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <CardHeader title="Lead capture" />
             <div className="space-y-3 p-4 text-[13px]">
               <Field label="Your public inquiry form" hint="Link to it from your website, Google Business Profile or ads.">
-                <div className="flex items-center gap-2"><Input readOnly value={`${origin}/f/${b.slug}`} /><Copy className="size-4 text-faint" /></div>
+                <CopyField label="form link" value={`${origin}/f/${b.slug}`} />
               </Field>
               <Field label="Website form API" hint={<>POST JSON <code className="text-muted">{"{ name, email, phone, message }"}</code> to this URL from your existing website form.</>}>
-                <Input readOnly value={`${origin}/api/public/inquiry/${b.slug}`} />
+                <CopyField label="API URL" value={`${origin}/api/public/inquiry/${b.slug}`} />
+              </Field>
+              <Field label="Embed on your website" hint="Paste this where you want the form to appear (WordPress, Wix, Squarespace and Webflow all accept HTML embeds).">
+                <CopyField multiline label="embed code" value={`<iframe src="${origin}/f/${b.slug}?embed=1" title="Request service from ${b.name.replace(/"/g, "")}" style="width:100%;max-width:520px;height:640px;border:0;border-radius:12px" loading="lazy"></iframe>`} />
               </Field>
             </div>
           </Card>

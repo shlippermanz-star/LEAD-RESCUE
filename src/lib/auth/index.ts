@@ -4,9 +4,10 @@ import { redirect } from "next/navigation";
 import { asService, asUser } from "../db/client";
 import type { AgentSettings, Business } from "../types";
 import { SESSION_COOKIE, cookieOptions, signSession, verifySession } from "./session";
-import { checkPassword, credentialsSchema, hashPassword } from "./password";
+import { checkPasswordOrDummy, credentialsSchema, hashPassword } from "./password";
 import { supabaseAuthEnabled, supabaseServer } from "./supabase";
 import { rateLimit } from "../rate-limit";
+import { ipFromHeaders } from "../security";
 
 export interface CurrentUser {
   id: string;
@@ -15,8 +16,7 @@ export interface CurrentUser {
 }
 
 export async function clientIp(): Promise<string> {
-  const h = await headers();
-  return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim();
+  return ipFromHeaders(await headers());
 }
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
@@ -60,14 +60,22 @@ export async function signIn(raw: { email: string; password: string }): Promise<
   const parsed = credentialsSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Invalid email or password." };
   const { email, password } = parsed.data;
-  if (!(await rateLimit(`login:${await clientIp()}:${email}`, 10, 900))) return { ok: false, error: "Too many attempts. Wait 15 minutes and try again." };
+  const ip = await clientIp();
+  // Three layers: this IP on this account, this account from anywhere (distributed guessing),
+  // and this IP across all accounts (credential stuffing).
+  const allowed =
+    (await rateLimit(`login:${ip}:${email}`, 10, 900)) &&
+    (await rateLimit(`login-acct:${email}`, 30, 3600)) &&
+    (await rateLimit(`login-ip:${ip}`, 60, 3600));
+  if (!allowed) return { ok: false, error: "Too many attempts. Wait 15 minutes and try again." };
   if (supabaseAuthEnabled()) {
     const sb = await supabaseServer();
     const { error } = await sb.auth.signInWithPassword({ email, password });
     return error ? { ok: false, error: "Invalid email or password." } : { ok: true };
   }
   const row = await asService(async (db) => (await db.query<{ id: string; encrypted_password: string }>(`select id, encrypted_password from auth.users where email = $1`, [email]))[0]);
-  if (!row || !(await checkPassword(password, row.encrypted_password))) return { ok: false, error: "Invalid email or password." };
+  const valid = await checkPasswordOrDummy(password, row?.encrypted_password);
+  if (!row || !valid) return { ok: false, error: "Invalid email or password." };
   await setLocalSession(row.id, email);
   return { ok: true };
 }

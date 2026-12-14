@@ -13,7 +13,11 @@ export function safeEqual(a: string | null | undefined, b: string | null | undef
  * your reverse proxy also overwrites X-Forwarded-For, or per-IP limits can be bypassed.
  */
 export function requestIp(req: Request): string {
-  const h = req.headers;
+  return ipFromHeaders(req.headers);
+}
+
+/** Same rule as requestIp, for server actions (which get headers(), not a Request). */
+export function ipFromHeaders(h: Pick<Headers, "get">): string {
   const raw = h.get("x-vercel-forwarded-for") ?? h.get("x-forwarded-for") ?? h.get("x-real-ip") ?? "unknown";
   return raw.split(",")[0].trim().slice(0, 64) || "unknown";
 }

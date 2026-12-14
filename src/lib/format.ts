@@ -45,7 +45,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   manual: "Added manually",
   demo: "Demo simulator",
 };
-export const sourceLabel = (s: string) => SOURCE_LABEL[s] ?? s.replace(/_/g, " ");
+export const sourceLabel = (s: string) => (Object.hasOwn(SOURCE_LABEL, s) ? SOURCE_LABEL[s] : s.replace(/_/g, " "));
 
 /** Lower-case a service name for use mid-sentence, keeping acronyms like AC or HVAC. */
 export function serviceInSentence(s: string): string {

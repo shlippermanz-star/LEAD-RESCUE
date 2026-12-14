@@ -169,7 +169,7 @@ export default async function Activity({ searchParams }: { searchParams: Promise
             <ul className="divide-y divide-line">
               {audit.map((a) => (
                 <li key={a.id} className="flex items-center gap-2 px-4 py-2 text-[12px]">
-                  <span className="text-fg/85">{AUDIT_LABEL[a.action] ?? a.action}</span>
+                  <span className="text-fg/85">{Object.hasOwn(AUDIT_LABEL, a.action) ? AUDIT_LABEL[a.action] : a.action}</span>
                   <span className="ml-auto whitespace-nowrap text-[11px] text-faint">{a.actor_type === "user" ? "You" : a.actor_type === "agent" ? "Agent" : "System"} · {timeAgo(a.created_at)}</span>
                 </li>
               ))}

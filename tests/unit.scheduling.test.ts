@@ -50,3 +50,12 @@ describe("CSV export safety", () => {
     expect(toCsv(["a", "b"], [[1, null]])).toBe("a,b\r\n1,\r\n");
   });
 });
+
+import { sourceLabel } from "@/lib/format";
+describe("label lookups", () => {
+  it("never return prototype members for odd input", () => {
+    expect(sourceLabel("constructor")).toBe("constructor");
+    expect(sourceLabel("__proto__")).toBe("  proto  ");
+    expect(sourceLabel("google_ads")).toBe(sourceLabel("google_ads"));
+  });
+});

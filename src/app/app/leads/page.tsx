@@ -23,7 +23,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Re
   const status = LEAD_STATUSES.includes(sp.status as never) ? sp.status : "";
   const source = (sp.source ?? "").slice(0, 40);
   const urgency = ["low", "normal", "high", "emergency"].includes(sp.urgency ?? "") ? sp.urgency : "";
-  const sort = (sp.sort && sp.sort in SORTS ? sp.sort : "newest") as keyof typeof SORTS;
+  const sort = (sp.sort && Object.hasOwn(SORTS, sp.sort) ? sp.sort : "newest") as keyof typeof SORTS; // hasOwn: "constructor" etc. must not pass
   const flagged = sp.flag === "human";
 
   const { leads, sources, counts } = await asUser(user.id, async (db) => {

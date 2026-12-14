@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, BellRing, CalendarCheck, Check, Clock, Inbox, MailCheck, ShieldCheck, Sparkles, Timer, UserCheck } from "lucide-react";
 import { MarketingFooter, MarketingNav } from "@/components/marketing";
 import { Button, ButtonLink } from "@/components/ui";
@@ -103,6 +104,18 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="relative mx-auto max-w-6xl px-5 pt-20">
+        <div aria-hidden className="pointer-events-none absolute inset-x-20 top-24 h-72 rounded-full bg-accent/[0.08] blur-[100px]" />
+        <div className="relative overflow-hidden rounded-2xl border border-line-strong bg-surface p-1.5 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.8)]">
+          <div className="flex items-center gap-1.5 px-3 py-2">
+            <span className="size-2.5 rounded-full bg-white/10" /><span className="size-2.5 rounded-full bg-white/10" /><span className="size-2.5 rounded-full bg-white/10" />
+            <span className="ml-3 text-[11px] text-faint">app.leadrescue · Overview</span>
+          </div>
+          <Image src="/product-dashboard.webp" alt="LeadRescue overview: KPIs, agent briefing, pipeline and live agent activity (demo workspace with fictional data)" width={1440} height={900} className="w-full rounded-xl" priority={false} />
+        </div>
+        <p className="mt-3 text-center text-[11px] text-faint">Screenshot of the demo workspace. All names and numbers are fictional.</p>
+      </section>
+
       <section id="how" className="mx-auto max-w-6xl px-5 py-20">
         <p className="text-xs font-medium uppercase tracking-widest text-accent">How it works</p>
         <h2 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight">From inquiry to booked job, without the chasing.</h2>
@@ -154,7 +167,7 @@ export default function Home() {
         <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-end">
           <div>
             <p className="text-xs font-medium uppercase tracking-widest text-accent">Pricing</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight">One recovered job pays for a year.</h2>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight">One recovered job can cover months of LeadRescue.</h2>
           </div>
           <Link href="/pricing" className="text-[13px] text-muted hover:text-fg">Compare plans →</Link>
         </div>

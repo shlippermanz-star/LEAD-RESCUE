@@ -186,12 +186,36 @@ export async function updateAppointmentAction(_: ActionState, form: FormData): P
     const { user } = await requireWorkspace();
     const id = uuid.parse(form.get("appointmentId"));
     const status = z.enum(["cancelled", "completed"]).parse(form.get("status"));
-    await asUser(user.id, async (db) => {
-      const r = await db.query<{ business_id: string }>(`update appointments set status = $2 where id = $1 returning business_id`, [id, status]);
-      if (!r[0]) throw new Error("Not found");
-      await audit(db, { business_id: r[0].business_id, actor_id: user.id, actor_type: "user", action: `appointment.${status}`, entity_type: "appointment", entity_id: id });
+    // Allowed transitions: held/confirmed -> cancelled; confirmed -> completed.
+    const from = status === "completed" ? ["confirmed"] : ["held", "confirmed"];
+    const changed = await asUser(user.id, async (db) => {
+      const r = await db.query<{ business_id: string; lead_id: string | null }>(
+        `update appointments set status = $2 where id = $1 and status = any($3::text[]) returning business_id, lead_id`,
+        [id, status, from],
+      );
+      if (!r[0]) {
+        const cur = await db.query<{ status: string }>(`select status from appointments where id = $1`, [id]);
+        if (!cur[0]) throw new Error("Not found");
+        throw new Error(status === "completed" ? "Only confirmed appointments can be marked done." : `This appointment is already ${cur[0].status}.`);
+      }
+      const { business_id, lead_id } = r[0];
+      if (status === "cancelled" && lead_id) {
+        // Booked lead whose only appointment was cancelled goes back to "qualified" so it isn't forgotten.
+        await db.query(
+          `update leads set status = 'qualified', next_action = 'Appointment cancelled — offer new times', next_action_at = now(), updated_at = now()
+            where id = $1 and status = 'appointment_booked'
+              and not exists (select 1 from appointments where lead_id = $1 and status = 'confirmed')`,
+          [lead_id],
+        );
+      }
+      await audit(db, { business_id, actor_id: user.id, actor_type: "user", action: `appointment.${status}`, entity_type: "appointment", entity_id: id });
+      return r[0];
     });
-    return `Appointment ${status}.`;
+    // The activity feed is written by the service role (users can only read it).
+    if (status === "cancelled") {
+      await asService((db) => logEvent(db, { business_id: changed.business_id, lead_id: changed.lead_id, type: "appointment.cancelled", status: "info", title: "Appointment cancelled by the business" }));
+    }
+    return status === "cancelled" ? "Appointment cancelled." : "Appointment marked done.";
   });
 }
 
@@ -204,6 +228,9 @@ export async function createAppointmentAction(_: ActionState, form: FormData): P
     const { zonedTimeToUtc } = await import("@/lib/agent/scheduling");
     const [y, m, d] = data.date.split("-").map(Number);
     const [hh, mm] = data.time.split(":").map(Number);
+    const check = new Date(Date.UTC(y, m - 1, d));
+    if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) throw new Error("That date doesn't exist. Please pick a real date.");
+    if (hh > 23 || mm > 59) throw new Error("Please enter a time like 09:30.");
     const start = zonedTimeToUtc(y, m, d, hh, mm, business.timezone);
     const end = new Date(start.getTime() + data.minutes * 60000);
     await asUser(user.id, (db) => db.query(`insert into appointments(business_id, starts_at, ends_at, status, title, created_by) values ($1,$2,$3,'confirmed',$4,'user')`, [business.id, start, end, data.title]));

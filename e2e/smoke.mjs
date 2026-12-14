@@ -132,6 +132,14 @@ await step("confirm appointment → status booked, confirmation drafted", async 
   await page.getByText(/is confirmed/).first().waitFor();
   await shot("15-lead-confirmed");
 });
+await step("cancel confirmed appointment → lead back to qualified", async () => {
+  await page.getByRole("button", { name: /^Cancel appointment on/ }).first().click();
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.getByText("cancelled", { exact: true }).first().waitFor();
+  await page.getByText("Qualified").first().waitFor();
+  await page.getByText(/Appointment cancelled — offer new times/).first().waitFor();
+});
 await step("demo: manipulation attempt is flagged", async () => {
   await page.goto(base + "/app/demo");
   await page.locator("form", { hasText: "Manipulation attempt" }).getByRole("button").click();

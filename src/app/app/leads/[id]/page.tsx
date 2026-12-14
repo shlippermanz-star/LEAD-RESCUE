@@ -183,6 +183,9 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                     {a.status === "confirmed" && (
                       <ActionForm action={updateAppointmentAction} showMessage={false} className="ml-auto"><input type="hidden" name="appointmentId" value={a.id} /><input type="hidden" name="status" value="completed" /><Submit size="sm">Mark done</Submit></ActionForm>
                     )}
+                    {(a.status === "confirmed" || (a.status === "held" && !isPast(a.starts_at))) && (
+                      <ActionForm action={updateAppointmentAction} showMessage={false}><input type="hidden" name="appointmentId" value={a.id} /><input type="hidden" name="status" value="cancelled" /><Submit size="sm" variant="ghost" aria-label={`Cancel appointment on ${dateTime(a.starts_at, tz)}`}>Cancel</Submit></ActionForm>
+                    )}
                   </div>
                 </div>
               ))}

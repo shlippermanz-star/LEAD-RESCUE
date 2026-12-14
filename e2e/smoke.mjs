@@ -96,11 +96,13 @@ await step("hostile query strings never crash a page", async () => {
   }
 });
 await step("command palette finds a lead", async () => {
-  await page.goto(base + "/app");
-  await page.keyboard.press("Control+k");
-  await page.getByRole("dialog", { name: "Command palette" }).waitFor();
-  await page.keyboard.type("Marcus");
-  await page.getByRole("dialog").getByText("Marcus Bell").first().waitFor();
+  await page.goto(base + "/app", { waitUntil: "networkidle" });
+  // Retry the shortcut until the client has hydrated (CI machines can be slow).
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  for (let i = 0; i < 10 && !(await dialog.isVisible()); i++) { await page.keyboard.press("Control+k"); await page.waitForTimeout(300); }
+  await dialog.waitFor();
+  await dialog.getByRole("textbox").fill("Marcus");
+  await dialog.getByText("Marcus Bell").first().waitFor();
   await page.keyboard.press("Escape");
 });
 await step("demo: booking scenario → agent offers real slots", async () => {

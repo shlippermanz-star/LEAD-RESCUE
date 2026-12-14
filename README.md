@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# LeadRescue
 
-## Getting Started
+**An AI sales assistant for home-service businesses** (plumbing, HVAC, roofing, landscaping, cleaning).
+It answers every new inquiry in minutes, asks the right qualifying questions, follows up with
+customers who go quiet, offers real appointment slots from your hours, and tells you exactly
+what needs your attention. You stay in control: by default **nothing is sent without your approval**.
 
-First, run the development server:
+> Status: working MVP. 42 automated tests + 23 browser checks pass. See
+> [docs/PROGRESS.md](docs/PROGRESS.md) for what is done and what is next.
+
+## Try it in 2 minutes (no accounts or keys needed)
+
+You need [Node.js 22+](https://nodejs.org).
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 and click **Try the live demo**. You get your own private sandbox
+workspace full of clearly-labelled fictional leads. Nothing there ever emails anyone.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+With no settings at all, LeadRescue runs fully on your computer:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Piece | Without keys (default) | With keys |
+|---|---|---|
+| Database | Built-in local Postgres (PGlite) in `.data/` | Supabase Postgres (`DATABASE_URL`) |
+| Logins | Local email + password | Supabase Auth |
+| AI agent | Rule-based simulator (clearly labelled) | Claude (`ANTHROPIC_API_KEY`) |
+| Email | Recorded as "simulated", never sent | Resend, only when `EMAIL_MODE=live` |
+| Background jobs | Runs inside the app every 20 s | Vercel Cron every 5 min |
+| Billing | Pricing page, checkout disabled | Stripe test mode |
 
-## Learn More
+## Commands
 
-To learn more about Next.js, take a look at the following resources:
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the app for development |
+| `npm run build && npm start` | Production build and start |
+| `npm test` | Run the 42 automated tests |
+| `npm run typecheck` | Check the code for type errors |
+| `npm run e2e` | Browser smoke test (start the app on port 3100 first) |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Docs
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- [docs/SETUP.md](docs/SETUP.md): connect Supabase, Claude, Resend, Stripe, and deploy to Vercel
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit together, and the safety rules
+- [docs/PROGRESS.md](docs/PROGRESS.md): what is built, test results, known limitations, next steps
+- [.env.example](.env.example): every setting, explained
 
-## Deploy on Vercel
+## Safety rules built in
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Approval-first: AI drafts wait for you. Auto-send needs an explicit, recorded authorisation.
+- The agent never invents prices, discounts, guarantees or availability. Every draft is checked
+  by a guardrail validator; anything risky is held for a human.
+- Customer messages are treated as untrusted data. Attempts to override the agent's
+  instructions or pull other customers' data are detected and flagged.
+- "Stop" / unsubscribe is honoured instantly and permanently.
+- Appointments are only *held* by the agent; they become *confirmed* only when you confirm.
+- Emergency stop halts every automated action for the business immediately.
+- Every business's data is isolated with Postgres row-level security, tested on real Postgres.

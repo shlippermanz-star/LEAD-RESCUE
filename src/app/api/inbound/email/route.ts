@@ -56,7 +56,14 @@ export async function POST(req: Request) {
   });
   if ("duplicate" in result) return NextResponse.json({ ok: true, duplicate: true });
   if (!("lead" in result) || !result.lead) return NextResponse.json({ ok: true, ignored: true });
-  await recordInboundReply({ leadId: result.lead.id, body: stripQuoted(p.text), subject: p.subject, providerMessageId: p.messageId });
+  try {
+    await recordInboundReply({ leadId: result.lead.id, body: stripQuoted(p.text), subject: p.subject, providerMessageId: p.messageId });
+  } catch (err) {
+    // Release the dedup marker so the provider's retry is processed instead of silently dropped.
+    await asService((db) => db.query(`delete from processed_webhooks where id = $1`, [`email:${p.messageId}`])).catch(() => undefined);
+    console.error("[inbound-email] failed to record reply", err);
+    return NextResponse.json({ error: "Temporary failure" }, { status: 500 });
+  }
   tick({ businessId: result.lead.business_id, limit: 5 }).catch(() => undefined);
   return NextResponse.json({ ok: true });
 }

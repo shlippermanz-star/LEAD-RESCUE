@@ -34,6 +34,11 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Revisiting a page within 30 s is instant (client cache). Every save calls revalidatePath,
+    // which clears this cache, and pages auto-refresh every 20 s, so data never goes stale.
+    staleTimes: { dynamic: 30 },
+  },
   // PGlite (embedded local Postgres) ships WASM + data files; keep it out of the bundle.
   serverExternalPackages: ["@electric-sql/pglite"],
   outputFileTracingIncludes: {

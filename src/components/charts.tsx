@@ -2,9 +2,9 @@
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-// Validated (dataviz validator, dark surface #101114): both pass lightness, chroma, CVD and contrast checks.
+// Validated with the dataviz palette checker on both themes' surfaces. Axes and grid follow the theme via currentColor.
 export const SERIES = { leads: "#4f8ef0", won: "#2fb57a" };
-const AXIS = { stroke: "#5d616b", fontSize: 11, tickLine: false, axisLine: false } as const;
+const AXIS = { stroke: "currentColor", tick: { fill: "currentColor", fontSize: 11 }, fontSize: 11, tickLine: false, axisLine: false } as const;
 
 function TipBox({ title, rows }: { title: string; rows: { label: string; value: string | number; color?: string }[] }) {
   return (
@@ -30,14 +30,14 @@ export function LeadsTrend({ data }: { data: { day: string; leads: number; won: 
         <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: SERIES.leads }} />New leads</span>
         <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm" style={{ background: SERIES.won }} />Won</span>
       </div>
-      <div className="h-56">
+      <div className="h-56 text-faint">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -24 }} barGap={1} barCategoryGap="22%">
-            <CartesianGrid vertical={false} stroke="#ffffff0d" />
+            <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.12} />
             <XAxis dataKey="day" tickFormatter={fmtDay} {...AXIS} minTickGap={28} />
             <YAxis allowDecimals={false} {...AXIS} />
             <Tooltip
-              cursor={{ fill: "#ffffff08" }}
+              cursor={{ fill: "currentColor", fillOpacity: 0.06 }}
               content={({ active, payload, label }) =>
                 active && payload?.length ? (
                   <TipBox title={fmtDay(String(label))} rows={[{ label: "New leads", value: payload[0]?.payload.leads, color: SERIES.leads }, { label: "Won", value: payload[0]?.payload.won, color: SERIES.won }]} />
@@ -55,13 +55,13 @@ export function LeadsTrend({ data }: { data: { day: string; leads: number; won: 
 
 export function HBars({ data, color = SERIES.leads, valueLabel = "Leads" }: { data: { label: string; value: number }[]; color?: string; valueLabel?: string }) {
   return (
-    <div style={{ height: Math.max(120, data.length * 30) }}>
+    <div className="text-muted" style={{ height: Math.max(120, data.length * 30) }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ top: 0, right: 28, bottom: 0, left: 0 }} barCategoryGap={6}>
           <XAxis type="number" hide allowDecimals={false} />
-          <YAxis type="category" dataKey="label" width={118} {...AXIS} tick={{ fill: "#8b8f98", fontSize: 12 }} />
-          <Tooltip cursor={{ fill: "#ffffff08" }} content={({ active, payload }) => (active && payload?.length ? <TipBox title={String(payload[0].payload.label)} rows={[{ label: valueLabel, value: payload[0].payload.value, color }]} /> : null)} />
-          <Bar dataKey="value" fill={color} radius={[0, 4, 4, 0]} maxBarSize={16} label={{ position: "right", fill: "#8b8f98", fontSize: 11 }} />
+          <YAxis type="category" dataKey="label" width={118} {...AXIS} tick={{ fill: "currentColor", fontSize: 12 }} />
+          <Tooltip cursor={{ fill: "currentColor", fillOpacity: 0.06 }} content={({ active, payload }) => (active && payload?.length ? <TipBox title={String(payload[0].payload.label)} rows={[{ label: valueLabel, value: payload[0].payload.value, color }]} /> : null)} />
+          <Bar dataKey="value" fill={color} radius={[0, 4, 4, 0]} maxBarSize={16} label={{ position: "right", fill: "currentColor", fontSize: 11 }} />
         </BarChart>
       </ResponsiveContainer>
     </div>

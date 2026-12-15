@@ -5,7 +5,7 @@ It answers every new inquiry in minutes, asks the right qualifying questions, fo
 customers who go quiet, offers real appointment slots from your hours, and tells you exactly
 what needs your attention. You stay in control: by default **nothing is sent without your approval**.
 
-> Status: working MVP. 161 automated tests + 34 browser checks pass. See
+> Status: working MVP. 161 automated tests + 35 browser checks pass. See
 > [docs/PROGRESS.md](docs/PROGRESS.md) for what is done and what is next.
 
 ## Try it in 2 minutes (no accounts or keys needed)
@@ -19,6 +19,17 @@ npm run dev
 
 Open http://localhost:3000 and click **Try the live demo**. You get your own private sandbox
 workspace full of clearly-labelled fictional leads. Nothing there ever emails anyone.
+
+**Want to feel the real speed?** `npm run dev` rebuilds each page the first time you open it, which
+is slow on older computers. To try the fast, production version on your own machine:
+
+```bash
+npm run build   # once, takes a minute or two
+npm start       # then open http://localhost:3000
+```
+
+Run `npm run build` again after you pull new code. The app opens in light mode; the moon/sun button
+at the top switches to dark mode, and your browser remembers the choice.
 
 With no settings at all, LeadRescue runs fully on your computer:
 

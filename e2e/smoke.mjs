@@ -30,6 +30,16 @@ await step("start demo creates sandbox and opens dashboard", async () => {
   await page.getByText("Total leads").waitFor();
   await shot("02-dashboard");
 });
+await step("light is the default; dark mode switch works and is remembered", async () => {
+  await page.goto(base + "/app");
+  if (await page.evaluate(() => document.documentElement.dataset.theme)) throw new Error("expected light by default");
+  await page.getByRole("button", { name: "Switch to dark mode" }).first().click();
+  await page.reload();
+  if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== "dark") throw new Error("dark not remembered");
+  await shot("02b-dashboard-dark");
+  await page.getByRole("button", { name: "Switch to light mode" }).first().click();
+  if (await page.evaluate(() => document.documentElement.dataset.theme)) throw new Error("did not switch back");
+});
 await step("keyboard: first Tab reveals 'Skip to content', Enter jumps to the page", async () => {
   await page.goto(base + "/app");
   await page.getByText("Total leads").waitFor();

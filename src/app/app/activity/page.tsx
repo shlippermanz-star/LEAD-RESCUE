@@ -160,7 +160,7 @@ export default async function Activity({ searchParams }: { searchParams: Promise
                   <div className="mt-0.5 text-[11px] text-faint">
                     {j.lead_name ?? "—"} · {j.status === "queued" ? `runs ${timeAgo(j.run_at)}` : j.finished_at ? timeAgo(j.finished_at) : timeAgo(j.created_at)} · attempt {j.attempts}/{j.max_attempts}
                   </div>
-                  {j.last_error && j.status !== "succeeded" && <p className="mt-1 truncate text-[11px] text-bad/90" title={j.last_error}>{j.last_error}</p>}
+                  {j.last_error && j.status !== "succeeded" && <p className="mt-1 truncate text-[11px] text-bad" title={j.last_error}>{j.last_error}</p>}
                   {j.status === "failed" && (
                     <ActionForm action={retryJobAction} showMessage={false} className="mt-1.5"><input type="hidden" name="jobId" value={j.id} /><Submit size="sm">Retry</Submit></ActionForm>
                   )}

@@ -39,7 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="lg:pl-60">
         <Topbar email={user.email} agentState={agentState} notifications={notifications} isDemo={business.is_demo} queued={counts.queued} workspaces={workspaces} currentWorkspace={business.id} />
         {business.is_demo && (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-white/[0.015] px-4 py-2 text-[12px] text-muted lg:px-8">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-ink/[0.015] px-4 py-2 text-[12px] text-muted lg:px-8">
             <FlaskConical className="size-3.5 text-violet" aria-hidden />
             <span className="font-medium text-fg/90">Demo workspace.</span>
             <span>All data here is fictional and AI actions are simulated. No real emails are ever sent.</span>

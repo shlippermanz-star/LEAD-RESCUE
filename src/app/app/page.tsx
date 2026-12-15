@@ -22,7 +22,7 @@ function Kpi({ label, value, sub, icon: Icon, tone, href }: { label: string; val
     <Card className="hairline-top group h-full p-4 transition-colors hover:border-line-strong">
       <div className="flex items-start justify-between">
         <span className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-faint">{label}</span>
-        <span className={cn("flex size-7 items-center justify-center rounded-md border border-white/[0.07] bg-white/[0.02] text-faint transition-colors group-hover:text-muted", tone)}><Icon className="size-3.5" /></span>
+        <span className={cn("flex size-7 items-center justify-center rounded-md border border-ink/[0.07] bg-ink/[0.02] text-faint transition-colors group-hover:text-muted", tone)}><Icon className="size-3.5" /></span>
       </div>
       <div className="tabular mt-3 text-[30px] font-medium leading-none tracking-[-0.03em] text-fg">{value}</div>
       {sub && <div className="mt-2 text-[12px] text-muted">{sub}</div>}
@@ -49,7 +49,7 @@ function GettingStarted({ slug, hasPricing, hasAddress }: { slug: string; hasPri
           <p className="text-[14px] font-medium">Get LeadRescue working for you</p>
           <p className="mt-0.5 text-[12px] text-muted">{done} of {steps.length} done · about 10 minutes</p>
         </div>
-        <div className="h-1.5 w-32 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-accent" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
+        <div className="h-1.5 w-32 overflow-hidden rounded-full bg-ink/[0.06]"><div className="h-full rounded-full bg-accent" style={{ width: `${(done / steps.length) * 100}%` }} /></div>
       </div>
       <ol className="mt-3 divide-y divide-line/70 border-t border-line/70">
         {steps.map((st, i) => (
@@ -171,7 +171,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             <ul className="divide-y divide-line/70">
               {briefing.map((b) => (
                 <li key={b.text}>
-                  <Link href={b.href} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-white/[0.02]">
+                  <Link href={b.href} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-fg/85/[0.02]">
                     <span className={cn("size-1.5 shrink-0 rounded-full", b.tone)} aria-hidden /><b.icon className="size-4 shrink-0 text-faint" aria-hidden />
                     <span className="flex-1 text-[13px] text-fg/90">{b.text}</span>
                     <span className="flex items-center gap-1 text-[12px] text-muted group-hover:text-fg">{b.cta} <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" /></span>
@@ -193,8 +193,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                 return (
                   <Link key={s} href={`/app/leads?status=${s}`} className="group grid grid-cols-[130px_1fr_32px] items-center gap-3 text-[12px]">
                     <span className="flex items-center gap-2 text-muted group-hover:text-fg"><span className="size-2 rounded-full" style={{ background: STATUS_COLOR[s] }} />{STATUS_LABEL[s]}</span>
-                    <span className="h-6 overflow-hidden rounded-md bg-white/[0.03]">
-                      <span className="block h-full rounded-md transition-all group-hover:brightness-125" style={{ width: `${Math.max(n ? 3 : 0, (n / maxStage) * 100)}%`, background: s === "appointment_booked" || s === "won" ? "linear-gradient(90deg, #d9a86c55, #d9a86c26)" : "linear-gradient(90deg, rgba(255,255,255,0.13), rgba(255,255,255,0.06))", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)" }} />
+                    <span className="h-6 overflow-hidden rounded-md bg-ink/[0.03]">
+                      <span className="block h-full rounded-md transition-all group-hover:brightness-125" style={{ width: `${Math.max(n ? 3 : 0, (n / maxStage) * 100)}%`, background: s === "appointment_booked" || s === "won" ? "linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 38%, transparent), color-mix(in srgb, var(--color-accent) 16%, transparent))" : "linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 13%, transparent), color-mix(in srgb, var(--color-ink) 6%, transparent))", boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 6%, transparent)" }} />
                     </span>
                     <span className="tabular text-right font-medium">{n}</span>
                   </Link>
@@ -212,7 +212,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <ul className="flex-1 divide-y divide-line/60">
             {events.map((e) => (
               <li key={e.id}>
-                <Link href={e.lead_id ? `/app/leads/${e.lead_id}` : "/app/activity"} className="flex gap-3 px-4 py-2.5 transition-colors hover:bg-white/[0.02]">
+                <Link href={e.lead_id ? `/app/leads/${e.lead_id}` : "/app/activity"} className="flex gap-3 px-4 py-2.5 transition-colors hover:bg-fg/85/[0.02]">
                   <EventIcon type={e.type} status={e.status} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] leading-snug text-fg/90">{e.title}</p>
@@ -233,7 +233,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           action={
             <div className="flex rounded-lg border border-line bg-bg p-0.5">
               {RANGES.map((r) => (
-                <Link key={r} href={`/app?range=${r}`} scroll={false} className={cn("rounded-md px-2.5 py-1 text-[12px]", r === range ? "bg-raised text-fg shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]" : "text-muted hover:text-fg")}>{r}d</Link>
+                <Link key={r} href={`/app?range=${r}`} scroll={false} className={cn("rounded-md px-2.5 py-1 text-[12px]", r === range ? "bg-raised text-fg shadow-[inset_0_1px_0_0_var(--hl)]" : "text-muted hover:text-fg")}>{r}d</Link>
               ))}
             </div>
           }
@@ -250,7 +250,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             <ul className="divide-y divide-line/60">
               {attention.map((l) => (
                 <li key={l.id}>
-                  <Link href={`/app/leads/${l.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-white/[0.02]">
+                  <Link href={`/app/leads/${l.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-fg/85/[0.02]">
                     <Avatar name={l.name} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">

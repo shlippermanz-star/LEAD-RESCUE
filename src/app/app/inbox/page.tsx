@@ -47,7 +47,7 @@ export default async function Inbox() {
                   {m.injection_flag && <span className="inline-flex items-center gap-1 rounded-md border border-bad/30 bg-bad/10 px-1.5 py-0.5 text-[11px] text-bad"><ShieldAlert className="size-3" /> Manipulation attempt</span>}
                   {m.needs_human && !m.injection_flag && <span className="inline-flex items-center gap-1 rounded-md border border-bad/30 bg-bad/10 px-1.5 py-0.5 text-[11px] text-bad"><AlertTriangle className="size-3" /> Human needed</span>}
                 </div>
-                {m.needs_human && m.human_reason && <p className="mt-2 text-[11px] leading-snug text-bad/90">{m.human_reason}</p>}
+                {m.needs_human && m.human_reason && <p className="mt-2 text-[11px] leading-snug text-bad">{m.human_reason}</p>}
                 <p className="mt-2 line-clamp-4 text-[12px] leading-snug text-muted">“{m.last_inbound ?? m.inquiry}”</p>
                 <p className="mt-2 text-[11px] text-faint">Drafted {timeAgo(m.created_at)}</p>
               </Link>

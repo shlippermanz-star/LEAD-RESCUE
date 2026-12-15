@@ -8,7 +8,7 @@ export const cn = (...c: ClassValue[]) => twMerge(clsx(c));
 
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
 const btn: Record<BtnVariant, string> = {
-  primary: "bg-fg text-bg hover:bg-white",
+  primary: "bg-fg text-bg hover:bg-fg/85",
   secondary: "bg-raised text-fg border border-line hover:bg-hover hover:border-line-strong",
   outline: "border border-line-strong text-fg hover:bg-raised",
   ghost: "text-muted hover:text-fg hover:bg-raised",
@@ -37,7 +37,7 @@ export function ButtonLink({
 }
 
 export function Card({ className, ...p }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-xl border border-line bg-surface/80 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.035),0_1px_2px_rgba(0,0,0,0.4)] backdrop-blur-sm", className)} {...p} />;
+  return <div className={cn("rounded-xl border border-line bg-surface/80 shadow-[inset_0_1px_0_0_var(--hl),var(--card-shadow)] backdrop-blur-sm", className)} {...p} />;
 }
 
 export function CardHeader({ title, description, action, className }: { title: React.ReactNode; description?: React.ReactNode; action?: React.ReactNode; className?: string }) {
@@ -84,13 +84,13 @@ type Tone = "neutral" | "accent" | "ok" | "warn" | "bad" | "info" | "violet";
 // Quiet, premium badges: a neutral chip whose meaning is carried by a small coloured dot.
 // Only "bad" keeps tinted text, so genuine problems still stand out.
 const tones: Record<Tone, string> = {
-  neutral: "bg-white/[0.03] text-muted border-white/[0.08]",
+  neutral: "bg-ink/[0.03] text-muted border-ink/[0.08]",
   accent: "bg-accent/[0.07] text-fg/90 border-accent/20",
-  ok: "bg-white/[0.03] text-fg/85 border-white/[0.08]",
-  warn: "bg-white/[0.03] text-fg/85 border-white/[0.08]",
+  ok: "bg-ink/[0.03] text-fg/85 border-ink/[0.08]",
+  warn: "bg-ink/[0.03] text-fg/85 border-ink/[0.08]",
   bad: "bg-bad/[0.08] text-bad border-bad/20",
-  info: "bg-white/[0.03] text-fg/85 border-white/[0.08]",
-  violet: "bg-white/[0.03] text-fg/85 border-white/[0.08]",
+  info: "bg-ink/[0.03] text-fg/85 border-ink/[0.08]",
+  violet: "bg-ink/[0.03] text-fg/85 border-ink/[0.08]",
 };
 const dots: Record<Tone, string> = {
   neutral: "bg-faint", accent: "bg-accent", ok: "bg-ok", warn: "bg-warn", bad: "bg-bad", info: "bg-info", violet: "bg-violet",
@@ -114,13 +114,13 @@ export const STATUS_TONE: Record<LeadStatus, Tone> = {
   lost: "neutral",
 };
 export const STATUS_COLOR: Record<LeadStatus, string> = {
-  new: "#95acc8",
-  contacted: "#8e8e96",
-  awaiting_response: "#d8b26a",
-  qualified: "#ab9fcf",
-  appointment_booked: "#d9a86c",
-  won: "#6cc69a",
-  lost: "#55555c",
+  new: "var(--color-info)",
+  contacted: "var(--color-faint)",
+  awaiting_response: "var(--color-warn)",
+  qualified: "var(--color-violet)",
+  appointment_booked: "var(--color-accent)",
+  won: "var(--color-ok)",
+  lost: "color-mix(in srgb, var(--color-faint) 60%, transparent)",
 };
 export function StatusBadge({ status }: { status: LeadStatus }) {
   return (
@@ -154,7 +154,7 @@ export function PriorityMeter({ score }: { score: number }) {
   const color = score >= 85 ? "bg-bad" : score >= 65 ? "bg-accent" : score >= 45 ? "bg-warn" : "bg-faint";
   return (
     <div className="flex items-center gap-2" title={`Priority ${score}/100`}>
-      <div className="h-1 w-12 overflow-hidden rounded-full bg-white/8">
+      <div className="h-1 w-12 overflow-hidden rounded-full bg-ink/8">
         <div className={cn("h-full rounded-full", color)} style={{ width: `${score}%` }} />
       </div>
       <span className="tabular text-xs text-muted">{score}</span>
@@ -191,8 +191,8 @@ export function Avatar({ name, className }: { name: string; className?: string }
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
   return (
     <span
-      className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-white/[0.08] text-[10px] font-medium tracking-wide text-fg/85", className)}
-      style={{ background: `linear-gradient(180deg, hsl(${h} 8% 22%), hsl(${h} 6% 14%))` }}
+      className={cn("inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-ink/[0.08] text-[10px] font-medium tracking-wide", className)}
+      style={{ background: `linear-gradient(180deg, hsl(${h} 8% var(--av-a)), hsl(${h} 6% var(--av-b)))`, color: "var(--av-fg)" }}
     >
       {initials}
     </span>

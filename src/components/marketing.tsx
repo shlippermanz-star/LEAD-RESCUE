@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "./nav";
 import { startDemoAction } from "@/app/auth-actions";
 import { Button } from "./ui";
+import { ThemeToggle } from "./theme-toggle";
 
 export function MarketingNav() {
   return (
@@ -17,6 +18,7 @@ export function MarketingNav() {
           <Link href="/pricing" className="hover:text-fg">Pricing</Link>
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle />
           <Link href="/login" className="px-2 text-[13px] text-muted hover:text-fg">Log in</Link>
           <form action={startDemoAction}>
             <Button variant="primary" size="md">Try the demo</Button>

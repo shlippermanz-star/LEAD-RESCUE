@@ -15,7 +15,8 @@ checklist, private calendar feed (.ics), mobile lead cards, exactly-once email s
   read by the AI) and an audited "Edit contact details" form. Migration 0007.
 - People on several teams switch from the account menu (cookie re-checked against memberships on
   every request). Every action, the lead page, search and CSV export are locked to the team on screen.
-- UI: premium dark design. Dashboard has greeting chips, KPI tiles, agent briefing, pipeline funnel,
+- UI: light theme by default with an optional dark mode (remembered per browser); restrained champagne accent and serif headlines. Accessibility audit runs in both themes (`THEME=dark npm run a11y`).
+- UI (layout): Dashboard has greeting chips, KPI tiles, agent briefing, pipeline funnel,
   live activity feed, 7/30/90-day range toggle. Topbar has ⌘K command palette, agent status pill,
   notifications and account menu. Pages auto-refresh every 20 s while visible.
 
@@ -23,7 +24,7 @@ checklist, private calendar feed (.ics), mobile lead cards, exactly-once email s
 
 - `npm test`: **161/161 pass** on PGlite; also 161/161 against real Postgres 16
   (`tests/setup-real-postgres.sh`, then `TEST_DATABASE_URL=postgres://app:app@localhost:5433/leadrescue_test npm test`).
-- `npm run e2e` (app on port 3100): **34/34 browser checks pass**.
+- `npm run e2e` (app on port 3100): **35/35 browser checks pass**.
 - `npm run typecheck` and `next build` clean.
 
 ## Not verified against live services (no credentials during build)

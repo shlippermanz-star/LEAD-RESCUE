@@ -88,7 +88,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                   {h && (() => {
                     const o = Number(h.open.slice(0, 2)) + Number(h.open.slice(3)) / 60;
                     const c = Number(h.close.slice(0, 2)) + Number(h.close.slice(3)) / 60;
-                    return <div className="absolute inset-x-0 bg-white/[0.02]" style={{ top: (o - minH) * HOUR_PX, height: (c - o) * HOUR_PX }} />;
+                    return <div className="absolute inset-x-0 bg-ink/[0.02]" style={{ top: (o - minH) * HOUR_PX, height: (c - o) * HOUR_PX }} />;
                   })()}
                   {offset === 0 && i === dow && (() => {
                     const n = zonedParts(new Date(), tz);

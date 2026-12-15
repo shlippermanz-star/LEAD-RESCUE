@@ -26,7 +26,7 @@ const MAP: [RegExp, React.ComponentType<{ className?: string }>][] = [
 // Neutral tiles; meaning is a tinted icon only (problems in red, things needing you in champagne).
 const TONE = {
   info: "text-faint",
-  success: "text-ok/90",
+  success: "text-ok",
   warning: "text-warn",
   error: "text-bad",
   action_required: "text-accent",
@@ -35,7 +35,7 @@ const TONE = {
 export function EventIcon({ type, status }: { type: string; status: keyof typeof TONE }) {
   const Icon = MAP.find(([re]) => re.test(type))?.[1] ?? Zap;
   return (
-    <span className={cn("mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-white/[0.07] bg-white/[0.02]", TONE[status] ?? TONE.info)}>
+    <span className={cn("mt-px inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-ink/[0.07] bg-ink/[0.02]", TONE[status] ?? TONE.info)}>
       <Icon className="size-3.5" />
     </span>
   );

@@ -44,9 +44,9 @@ export function ApprovalCard({
       {flags.length > 0 && (
         <div className="border-b border-warn/20 bg-warn/[0.06] px-3 py-2">
           <p className="flex items-center gap-1.5 text-[12px] font-medium text-warn"><AlertTriangle className="size-3.5" /> Held by the compliance check. Review before sending:</p>
-          <ul className="mt-1 space-y-0.5 pl-5 text-[12px] text-warn/90">
+          <ul className="mt-1 space-y-0.5 pl-5 text-[12px] text-warn">
             {flags.map((f, i) => (
-              <li key={i} className="list-disc">{f.message}{f.excerpt && <span className="text-warn/70"> (“{f.excerpt}”)</span>}</li>
+              <li key={i} className="list-disc">{f.message}{f.excerpt && <span className="text-muted"> (“{f.excerpt}”)</span>}</li>
             ))}
           </ul>
         </div>

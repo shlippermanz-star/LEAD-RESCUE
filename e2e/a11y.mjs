@@ -11,6 +11,8 @@ const base = process.argv[2] ?? "http://localhost:3000";
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", args: ["--no-sandbox"] });
 const runIp = `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": runIp } });
+// THEME=dark audits the optional dark theme (light is the default).
+if (process.env.THEME === "dark") await page.addInitScript(() => localStorage.setItem("lr-theme", "dark"));
 
 async function audit(label) {
   await page.waitForLoadState("networkidle").catch(() => undefined);

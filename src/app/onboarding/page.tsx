@@ -44,7 +44,7 @@ export default async function Onboarding() {
           <div className="flex flex-wrap gap-1.5">
             {DAYS.map(([k, l]) => (
               <label key={k} className="flex cursor-pointer items-center gap-1 rounded border border-line px-2 py-1 text-xs has-[:checked]:border-accent/50 has-[:checked]:bg-accent/10">
-                <input type="checkbox" name={`day_${k}`} defaultChecked={k !== "sun" && k !== "sat"} className="accent-[#d9a86c]" /> {l}
+                <input type="checkbox" name={`day_${k}`} defaultChecked={k !== "sun" && k !== "sat"} className="accent-accent" /> {l}
               </label>
             ))}
           </div>
@@ -57,7 +57,7 @@ export default async function Onboarding() {
           <Field label="Appointment length (min)"><Input name="slotMinutes" type="number" defaultValue={60} min={15} max={480} /></Field>
           <Field label="Average job value ($)" hint="Used for estimated revenue."><Input name="avg_job_value" type="number" defaultValue={450} min={0} /></Field>
         </div>
-        <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="emergencyService" className="accent-[#d9a86c]" /> We offer emergency service</label>
+        <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" name="emergencyService" className="accent-accent" /> We offer emergency service</label>
         <Submit variant="primary" className="w-full" pendingText="Setting up…">Create my workspace</Submit>
       </ActionForm>
     </AuthShell>

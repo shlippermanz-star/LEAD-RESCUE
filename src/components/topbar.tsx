@@ -7,6 +7,7 @@ import { Activity, ArrowRight, Bell, CalendarDays, Check, CornerDownLeft, Inbox,
 import { cn } from "./ui";
 import { logoutAction } from "@/app/auth-actions";
 import { switchWorkspaceAction } from "@/app/app/actions";
+import { ThemeToggle } from "./theme-toggle";
 
 type Notif = { id: string; title: string; lead_id: string | null; created_at: string };
 
@@ -46,9 +47,9 @@ export function Topbar({ email, agentState, notifications, isDemo, queued, works
   }, []);
   const pill =
     agentState === "running"
-      ? { cls: "border-line bg-white/[0.02] text-fg/85 [&>span:first-child]:bg-ok [&>span:first-child]:text-ok", label: "Agent live" }
+      ? { cls: "border-line bg-ink/[0.02] text-fg/85 [&>span:first-child]:bg-ok [&>span:first-child]:text-ok", label: "Agent live" }
       : agentState === "paused"
-        ? { cls: "border-warn/25 bg-white/[0.02] text-warn", label: "Agent paused" }
+        ? { cls: "border-warn/25 bg-ink/[0.02] text-warn", label: "Agent paused" }
         : { cls: "border-bad/30 bg-bad/10 text-bad", label: "Emergency stop" };
   return (
     <>
@@ -63,13 +64,14 @@ export function Topbar({ email, agentState, notifications, isDemo, queued, works
             <span className="live-dot size-1.5 rounded-full bg-current" />
             {pill.label}
           </Link>
+          <ThemeToggle />
           <div className="relative">
             <button aria-label={notifications.length ? `Notifications, ${notifications.length} new` : "Notifications"} onClick={() => { setBell((b) => !b); setMenu(false); }} className="relative flex size-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-raised hover:text-fg">
               <Bell className="size-4" />
               {notifications.length > 0 && <span className="tabular absolute -right-0.5 -top-0.5 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-bg">{notifications.length}</span>}
             </button>
             {bell && (
-              <div className="absolute right-0 top-10 w-80 overflow-hidden rounded-xl border border-line-strong bg-raised shadow-2xl shadow-black/60 animate-rise">
+              <div className="absolute right-0 top-10 w-80 overflow-hidden rounded-xl border border-line-strong bg-raised shadow-2xl shadow-black/10 dark:shadow-black/60 animate-rise">
                 <div className="border-b border-line px-3 py-2 text-[12px] font-medium">Needs your attention</div>
                 <ul className="max-h-80 overflow-y-auto">
                   {notifications.map((n) => (
@@ -87,11 +89,11 @@ export function Topbar({ email, agentState, notifications, isDemo, queued, works
             )}
           </div>
           <div className="relative">
-            <button aria-label="Account menu" onClick={() => { setMenu((m) => !m); setBell(false); }} className="flex size-8 items-center justify-center rounded-full border border-line-strong bg-gradient-to-b from-[#26262b] to-[#151518] text-[11px] font-medium text-fg/90 transition-colors hover:border-accent/40">
+            <button aria-label="Account menu" onClick={() => { setMenu((m) => !m); setBell(false); }} className="flex size-8 items-center justify-center rounded-full border border-line-strong bg-gradient-to-b from-raised to-hover text-[11px] font-medium text-fg/90 transition-colors hover:border-accent/40">
               {(isDemo ? "D" : email[0] ?? "U").toUpperCase()}
             </button>
             {menu && (
-              <div className="absolute right-0 top-10 w-60 overflow-hidden rounded-xl border border-line-strong bg-raised shadow-2xl shadow-black/60 animate-rise">
+              <div className="absolute right-0 top-10 w-60 overflow-hidden rounded-xl border border-line-strong bg-raised shadow-2xl shadow-black/10 dark:shadow-black/60 animate-rise">
                 <div className="border-b border-line px-3 py-2.5 text-[12px]">
                   <div className="text-faint">Signed in as</div>
                   <div className="truncate font-medium">{isDemo ? "Demo visitor" : email}</div>
@@ -147,7 +149,7 @@ function CommandPalette({ onClose, isDemo }: { onClose: () => void; isDemo: bool
   const go = useCallback((href: string) => { onClose(); router.push(href); }, [onClose, router]);
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 px-4 pt-[14vh] backdrop-blur-sm animate-fade-in" onClick={onClose}>
-      <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-line-strong bg-raised shadow-2xl shadow-black/70 animate-rise" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Command palette">
+      <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-line-strong bg-raised shadow-2xl shadow-black/10 dark:shadow-black/70 animate-rise" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Command palette">
         <div className="flex items-center gap-3 border-b border-line px-4">
           <Search className="size-4 text-faint" />
           <input

@@ -10,7 +10,7 @@ import { DemoNotice } from "@/components/demo-notice";
 
 function MockConversation() {
   return (
-    <div className="relative rounded-xl border border-line bg-surface shadow-2xl shadow-black/50">
+    <div className="relative rounded-xl border border-line bg-surface shadow-2xl shadow-black/10 dark:shadow-black/50">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <span className="size-2 rounded-full bg-ok animate-pulse-dot" />
         <span className="text-xs text-muted">Agent handling new lead</span>
@@ -53,7 +53,7 @@ export default function Home() {
       <Suspense fallback={null}><DemoNotice /></Suspense>
       <section className="grid-bg relative overflow-hidden border-b border-line">
         <div aria-hidden className="pointer-events-none absolute -top-40 right-[-10%] h-[520px] w-[720px] rounded-full bg-accent/[0.06] blur-[140px]" />
-        <div aria-hidden className="pointer-events-none absolute bottom-[-30%] left-[-10%] h-[420px] w-[620px] rounded-full bg-white/[0.025] blur-[140px]" />
+        <div aria-hidden className="pointer-events-none absolute bottom-[-30%] left-[-10%] h-[420px] w-[620px] rounded-full bg-ink/[0.025] blur-[140px]" />
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-16 md:py-24 lg:grid-cols-[1.1fr_1fr]">
           <div className="animate-rise">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-2.5 py-1 text-[11px] text-muted">
@@ -75,14 +75,14 @@ export default function Home() {
             <p className="mt-3 text-xs text-faint">The demo uses fictional data and never sends real emails. No sign-up needed.</p>
           </div>
           <div className="relative animate-rise [animation-delay:120ms]">
-            <div aria-hidden className="absolute -inset-6 rounded-3xl bg-gradient-to-br from-accent/[0.12] via-transparent to-white/[0.03] blur-2xl" />
+            <div aria-hidden className="absolute -inset-6 rounded-3xl bg-gradient-to-br from-accent/[0.12] via-transparent to-ink/[0.03] blur-2xl" />
             <MockConversation />
-            <div className="absolute -bottom-16 left-8 hidden items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-3.5 py-2.5 shadow-xl shadow-black/40 backdrop-blur md:flex">
+            <div className="absolute -bottom-16 left-8 hidden items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-3.5 py-2.5 shadow-xl shadow-black/10 dark:shadow-black/40 backdrop-blur md:flex">
               <span className="flex size-7 items-center justify-center rounded-lg border border-accent/25 bg-accent/[0.06] text-accent"><CalendarCheck className="size-3.5" /></span>
               <div className="text-[12px] leading-tight"><div className="font-medium">Slot held: Tue 10:00 AM</div><div className="text-faint">Waiting for your confirmation</div></div>
             </div>
-            <div className="absolute -top-16 right-2 hidden items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-3.5 py-2.5 shadow-xl shadow-black/40 backdrop-blur md:flex">
-              <span className="flex size-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.03] text-fg/80"><MailCheck className="size-3.5" /></span>
+            <div className="absolute -top-16 right-2 hidden items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-3.5 py-2.5 shadow-xl shadow-black/10 dark:shadow-black/40 backdrop-blur md:flex">
+              <span className="flex size-7 items-center justify-center rounded-lg border border-ink/[0.08] bg-ink/[0.03] text-fg/80"><MailCheck className="size-3.5" /></span>
               <div className="text-[12px] leading-tight"><div className="font-medium">Follow-up #2 → reply</div><div className="text-faint">Lead recovered</div></div>
             </div>
           </div>
@@ -106,9 +106,9 @@ export default function Home() {
 
       <section className="relative mx-auto max-w-6xl px-5 pt-20">
         <div aria-hidden className="pointer-events-none absolute inset-x-20 top-24 h-72 rounded-full bg-accent/[0.08] blur-[100px]" />
-        <div className="relative overflow-hidden rounded-2xl border border-line-strong bg-surface p-1.5 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.8)]">
+        <div className="relative overflow-hidden rounded-2xl border border-line-strong bg-surface p-1.5 shadow-[0_40px_120px_-30px_rgba(0,0,0,0.25)] dark:shadow-[0_40px_120px_-30px_rgba(0,0,0,0.8)]">
           <div className="flex items-center gap-1.5 px-3 py-2">
-            <span className="size-2.5 rounded-full bg-white/10" /><span className="size-2.5 rounded-full bg-white/10" /><span className="size-2.5 rounded-full bg-white/10" />
+            <span className="size-2.5 rounded-full bg-ink/10" /><span className="size-2.5 rounded-full bg-ink/10" /><span className="size-2.5 rounded-full bg-ink/10" />
             <span className="ml-3 text-[11px] text-faint">app.leadrescue · Overview</span>
           </div>
           <Image src="/product-dashboard.webp" alt="LeadRescue overview: KPIs, agent briefing, pipeline and live agent activity (demo workspace with fictional data)" width={1440} height={900} className="w-full rounded-xl" priority={false} />

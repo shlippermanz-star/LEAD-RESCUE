@@ -45,6 +45,7 @@ jobs:
           CHROME_PATH=$(which google-chrome || which google-chrome-stable) node e2e/smoke.mjs http://localhost:3100
           # Accessibility: fail on any serious/critical WCAG 2.1 AA violation (axe-core).
           CHROME_PATH=$(which google-chrome || which google-chrome-stable) node e2e/a11y.mjs http://localhost:3100
+          CHROME_PATH=$(which google-chrome || which google-chrome-stable) THEME=dark node e2e/a11y.mjs http://localhost:3100
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
